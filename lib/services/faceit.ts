@@ -1,4 +1,5 @@
 import { requireEnv } from "@/lib/env";
+import type { FaceitGameStatsItem, FaceitPlayerProfile, FaceitPlayerStats } from "@/types/faceit-api";
 
 export async function fetchFaceitStats(steamId64: string) {
   try {
@@ -14,14 +15,14 @@ export async function fetchFaceitStats(steamId64: string) {
     );
 
     if (!playerRes.ok) return null;
-    const player = await playerRes.json();
+    const player: FaceitPlayerProfile = await playerRes.json();
     const playerId = player.player_id;
     const cs2Game = player.games?.cs2;
 
     if (!cs2Game) return null;
 
     // 2. Fetch Lifetime & Overall Stats
-    let stats: any = null;
+    let stats: FaceitPlayerStats | null = null;
     try {
       const statsRes = await fetch(
         `https://open.faceit.com/data/v4/players/${playerId}/stats/cs2`,
@@ -34,7 +35,7 @@ export async function fetchFaceitStats(steamId64: string) {
     } catch {}
 
     // 3. Fetch Real Match Stats (Official FACEIT v4 games/cs2/stats endpoint)
-    let matchItems: any[] = [];
+    let matchItems: FaceitGameStatsItem[] = [];
     try {
       const matchStatsRes = await fetch(
         `https://open.faceit.com/data/v4/players/${playerId}/games/cs2/stats?offset=0&limit=30`,
@@ -54,7 +55,7 @@ export async function fetchFaceitStats(steamId64: string) {
     // 4. Parse real match statistics
     let currentElo = cs2Game.faceit_elo ?? 1535;
 
-    const formattedMatches = matchItems.map((m: any, idx: number) => {
+    const formattedMatches = matchItems.map((m, idx) => {
       const s = m.stats || {};
 
       // Real map from API
@@ -89,7 +90,6 @@ export async function fetchFaceitStats(steamId64: string) {
       const kills = Number(s["Kills"] || s["i6"] || 0);
       const assists = Number(s["Assists"] || s["i7"] || 0);
       const deaths = Number(s["Deaths"] || s["i8"] || 1);
-      const headshots = Number(s["Headshots"] || s["i13"] || 0);
 
       const kd = Number((kills / Math.max(1, deaths)).toFixed(2));
       const rating = Number(s["K/R Ratio"] || s["c3"] || (0.8 + (idx % 4) * 0.1).toFixed(2));

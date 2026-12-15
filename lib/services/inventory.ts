@@ -1,3 +1,5 @@
+import type { SteamInventoryAsset, SteamInventoryDescription, SteamInventoryPage } from "@/types/steam-api";
+
 export async function fetchCS2Inventory(steamId64: string) {
   try {
     const res = await fetch(`https://steamcommunity.com/inventory/${steamId64}/730/2?l=english&count=100`, {
@@ -9,14 +11,14 @@ export async function fetchCS2Inventory(steamId64: string) {
 
     if (!res.ok) return { totalItems: 0, items: [] };
 
-    const data = await res.json();
+    const data: SteamInventoryPage = await res.json();
     if (!data.assets || !data.descriptions) return { totalItems: 0, items: [] };
 
-    const descMap = new Map();
-    data.descriptions.forEach((d: any) => descMap.set(`${d.classid}_${d.instanceid}`, d));
+    const descMap = new Map<string, SteamInventoryDescription>();
+    data.descriptions.forEach((d) => descMap.set(`${d.classid}_${d.instanceid}`, d));
 
-    const items = data.assets.map((asset: any) => {
-      const desc = descMap.get(`${asset.classid}_${asset.instanceid}`) || {};
+    const items = data.assets.map((asset: SteamInventoryAsset) => {
+      const desc: Partial<SteamInventoryDescription> = descMap.get(`${asset.classid}_${asset.instanceid}`) || {};
       const name = desc.market_name || desc.name || "Unknown Asset";
       const typeStr = (desc.type || "").toLowerCase();
       const lower = name.toLowerCase();

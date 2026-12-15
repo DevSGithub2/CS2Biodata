@@ -1,16 +1,35 @@
 import axios from "axios";
-// @ts-ignore
 import bz2 from "unbzip2-stream";
 import fs from "fs";
 import path from "path";
 import { parseEvent } from "@laihoe/demoparser2";
 import { getMongoClient } from "@/lib/mongodb";
 
+// demoparser2 returns plain objects keyed by the requested field names.
+interface DemoEvent {
+  attacker_steamid?: string;
+  user_steamid?: string;
+  assist_player_steamid?: string;
+  headshot?: boolean | number;
+  dmg_health?: number | string;
+}
+
+interface DemoPlayerStats {
+  steamId64: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  headshots: number;
+  totalDamage: number;
+  adr: number;
+  hsPercent: number;
+  score: number;
+}
+
 export async function processDemo(matchId: string, demoUrl: string) {
   const demoPath = path.join("/tmp", `${matchId}.dem`);
 
   try {
-    console.log(`📥 Downloading demo: ${demoUrl}`);
     const response = await axios({ method: "get", url: demoUrl, responseType: "stream" });
     
     const writer = fs.createWriteStream(demoPath);
@@ -21,8 +40,6 @@ export async function processDemo(matchId: string, demoUrl: string) {
       writer.on("error", reject);
     });
 
-    console.log(`⚙️ Parsing advanced telemetry for match: ${matchId}`);
-    
     // 1. Parse round ends, kills, and damage
     const roundEvents = parseEvent(demoPath, "round_end", [], ["total_rounds_played"]) || [];
     const totalRounds = Math.max(roundEvents.length, 1);
@@ -42,7 +59,7 @@ export async function processDemo(matchId: string, demoUrl: string) {
     ) || [];
 
     // 2. Aggregate per-player metrics
-    const stats: Record<string, any> = {};
+    const stats: Record<string, DemoPlayerStats> = {};
 
     function initPlayer(id: string) {
       if (id && id !== "0" && !stats[id]) {
@@ -60,7 +77,7 @@ export async function processDemo(matchId: string, demoUrl: string) {
       }
     }
 
-    damageEvents.forEach((ev: any) => {
+    damageEvents.forEach((ev: DemoEvent) => {
       const attacker = ev.attacker_steamid;
       const dmg = Number(ev.dmg_health) || 0;
       if (attacker && attacker !== "0") {
@@ -69,7 +86,7 @@ export async function processDemo(matchId: string, demoUrl: string) {
       }
     });
 
-    deathEvents.forEach((ev: any) => {
+    deathEvents.forEach((ev: DemoEvent) => {
       const killer = ev.attacker_steamid;
       const victim = ev.user_steamid;
       const assister = ev.assist_player_steamid;
@@ -94,7 +111,7 @@ export async function processDemo(matchId: string, demoUrl: string) {
     });
 
     // 3. Compute final averages
-    Object.values(stats).forEach((p: any) => {
+    Object.values(stats).forEach((p) => {
       p.adr = Math.round(p.totalDamage / totalRounds);
       p.hsPercent = p.kills > 0 ? Math.round((p.headshots / p.kills) * 100) : 0;
     });
@@ -114,10 +131,8 @@ export async function processDemo(matchId: string, demoUrl: string) {
         } 
       }
     );
-
-    console.log(`✅ Match telemetry saved with ADR and HS% for: ${matchId}`);
-  } catch (error: any) {
-    console.error("Demo parsing failed:", error.message);
+  } catch (error: unknown) {
+    console.error("Demo parsing failed:", error instanceof Error ? error.message : error);
   } finally {
     if (fs.existsSync(demoPath)) fs.unlinkSync(demoPath);
   }

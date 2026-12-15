@@ -1,3 +1,6 @@
+import type { FaceitTeamPlayer } from "@/types/faceit-api";
+import type { ValveMatchSummary } from "@/types/player";
+
 export interface SteamIdentifiers {
   steamID: string;
   steamID3: string;
@@ -69,8 +72,8 @@ export interface FaceitMatchItem {
   startedAt: number;
   finishedAt: number;
   teams: {
-    faction1: { nickname: string; players: any[] };
-    faction2: { nickname: string; players: any[] };
+    faction1: { nickname: string; players: FaceitTeamPlayer[] };
+    faction2: { nickname: string; players: FaceitTeamPlayer[] };
   };
   results: {
     winner: string;
@@ -151,7 +154,7 @@ export interface MasterDossierResponse {
     steamId: string;
     steam: SteamDossier;
     faceit: FaceitDossier;
-    valveHistory: any[];
+    valveHistory: ValveMatchSummary[];
     updatedAt: string;
   };
 }

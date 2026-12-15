@@ -1,3 +1,4 @@
+import type { AnyBulkWriteOperation } from "mongodb";
 import { getMongoClient } from "@/lib/mongodb";
 
 export interface MatchPlayerStat {
@@ -10,6 +11,33 @@ export interface MatchPlayerStat {
   mvps: number;
   headshots: number;
   team: number; // 2 = T, 3 = CT
+}
+
+// A player's running totals in the "players" collection, updated after every ingested match.
+interface PlayerAggregateDoc {
+  steamId64: string;
+  updatedAt?: Date;
+  stats?: {
+    totalMatches?: number;
+    wins?: number;
+    kills?: number;
+    deaths?: number;
+    assists?: number;
+    headshots?: number;
+    mvps?: number;
+  };
+  recentMatches?: {
+    matchId: string;
+    shareCode?: string;
+    map: string;
+    result: string;
+    score: string;
+    kills: number;
+    deaths: number;
+    assists: number;
+    kd: number;
+    playedAt: MatchPayload["playedAt"];
+  }[];
 }
 
 export interface MatchPayload {
@@ -48,7 +76,7 @@ export async function ingestMatchAndPropagatePlayers(matchData: MatchPayload) {
   );
 
   // 2. Ripple-Effect: Upsert records for all players in the match
-  const bulkPlayerOps: any[] = matchData.players.map((p) => {
+  const bulkPlayerOps: AnyBulkWriteOperation<PlayerAggregateDoc>[] = matchData.players.map((p) => {
     const isWinner = p.team === matchData.winnerTeam;
     const kd = p.deaths > 0 ? parseFloat((p.kills / p.deaths).toFixed(2)) : p.kills;
 
@@ -95,7 +123,7 @@ export async function ingestMatchAndPropagatePlayers(matchData: MatchPayload) {
   });
 
   if (bulkPlayerOps.length > 0) {
-    await db.collection("players").bulkWrite(bulkPlayerOps);
+    await db.collection<PlayerAggregateDoc>("players").bulkWrite(bulkPlayerOps);
   }
 
   // 3. Mark the pending match queue entry as processed

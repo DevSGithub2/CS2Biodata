@@ -1,4 +1,6 @@
 import { requireEnv } from "@/lib/env";
+import type { PlayerSummary } from "@/types/cs2";
+import type { SteamFriendListEntry, SteamOwnedGame, SteamPlayerBans } from "@/types/steam-api";
 
 // Read per call so a missing key fails with a clear error at request time.
 function getSteamApiKey(): string {
@@ -143,7 +145,7 @@ export async function fetchFriendNetworkAudit(steamId64: string) {
       return { totalFriends: 0, bannedFriendsCount: 0, friends: [], privateNetwork: false };
     }
 
-    const sampledIds = rawFriends.slice(0, 100).map((f: any) => f.steamid).join(",");
+    const sampledIds = rawFriends.slice(0, 100).map((f: SteamFriendListEntry) => f.steamid).join(",");
 
     const [fSumRes, fBanRes] = await Promise.all([
       fetch(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${getSteamApiKey()}&steamids=${sampledIds}`, { next: { revalidate: 600 } }),
@@ -154,12 +156,12 @@ export async function fetchFriendNetworkAudit(steamId64: string) {
     const fBan = await fBanRes.json().catch(() => ({}));
 
     const banMap = new Map();
-    (fBan.players || []).forEach((b: any) => {
+    (fBan.players || []).forEach((b: SteamPlayerBans) => {
       banMap.set(b.SteamId, Boolean(b.VACBanned || b.NumberOfVACBans > 0 || b.NumberOfGameBans > 0));
     });
 
     let bannedCount = 0;
-    const friends = (fSum?.response?.players || []).map((p: any) => {
+    const friends = (fSum?.response?.players || []).map((p: PlayerSummary) => {
       const isBanned = banMap.get(p.steamid) || false;
       if (isBanned) bannedCount++;
       return {
@@ -200,7 +202,7 @@ export async function getPlayerExtraSteamTelemetry(steamId64: string, apiKey: st
 
     if (gamesRes && gamesRes.ok) {
       const gData = await gamesRes.json();
-      const cs2 = (gData.response?.games || []).find((g: any) => g.appid === 730);
+      const cs2 = (gData.response?.games || []).find((g: SteamOwnedGame) => g.appid === 730);
       if (cs2 && typeof cs2.playtime_forever === "number" && cs2.playtime_forever > 0) {
         playtimeHours = Math.round(cs2.playtime_forever / 60);
       }
@@ -220,7 +222,9 @@ export async function getPlayerExtraSteamTelemetry(steamId64: string, apiKey: st
             playtimeHours = Math.round(parseFloat(match[1].replace(/,/g, "")));
           }
         }
-      } catch (e) {}
+      } catch {
+        // The XML page is optional; without it playtime just stays unknown.
+      }
     }
 
     if (friendsRes && friendsRes.ok) {

@@ -32,6 +32,9 @@ export interface SteamInventoryDescription {
   instanceid: string;
   market_name?: string;
   name?: string;
+  type?: string;
+  name_color?: string;
+  actions?: { link?: string }[];
   icon_url?: string;
   icon_url_large?: string;
   tradable?: number;
@@ -41,8 +44,27 @@ export interface SteamInventoryDescription {
   descriptions?: { value?: string }[];
 }
 
+export interface SteamInventoryAsset {
+  assetid: string;
+  classid: string;
+  instanceid: string;
+}
+
 export interface SteamInventoryPage {
+  assets?: SteamInventoryAsset[];
   descriptions?: SteamInventoryDescription[];
   more_items?: number | boolean;
   last_assetid?: string;
+}
+
+// One stat of ISteamUserStats/GetUserStatsForGame (appid 730)
+export interface SteamUserStat {
+  name: string;
+  value: number;
+}
+
+// One game of IPlayerService/GetOwnedGames
+export interface SteamOwnedGame {
+  appid: number;
+  playtime_forever?: number;
 }

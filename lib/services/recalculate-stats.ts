@@ -1,8 +1,17 @@
 import { getMongoClient } from "../mongodb";
 import https from "https";
 import { optionalEnv } from "@/lib/env";
+import type { SteamUserStat } from "@/types/steam-api";
 
-async function fetchSteamLifetimeStats(steamId: string): Promise<any> {
+interface LifetimeStats {
+  totalKills: number;
+  totalDeaths: number;
+  kdRatio: number;
+  headshotPct: number;
+  adr: number;
+}
+
+async function fetchSteamLifetimeStats(steamId: string): Promise<LifetimeStats | null> {
   const apiKey = optionalEnv("STEAM_API_KEY");
   if (!apiKey) return null;
 
@@ -15,8 +24,8 @@ async function fetchSteamLifetimeStats(steamId: string): Promise<any> {
       res.on("end", () => {
         try {
           const json = JSON.parse(d);
-          const stats = json.playerstats?.stats || [];
-          const getStat = (n: string) => stats.find((s: any) => s.name === n)?.value || 0;
+          const stats: SteamUserStat[] = json.playerstats?.stats || [];
+          const getStat = (n: string) => stats.find((s) => s.name === n)?.value || 0;
           
           const kills = getStat("total_kills");
           const deaths = getStat("total_deaths");
@@ -51,14 +60,12 @@ export async function recalculatePlayerStats(steamId: string) {
 
   let totalKills = 0;
   let totalDeaths = 0;
-  let totalAssists = 0;
   let totalHeadshots = 0;
   let totalWins = 0;
 
-  matches.forEach((m: any) => {
+  matches.forEach((m) => {
     totalKills += Number(m.kills || 0);
     totalDeaths += Number(m.deaths || 0);
-    totalAssists += Number(m.assists || 0);
     totalHeadshots += Number(m.headshots || 0);
     if (m.result === "WIN" || m.won === true) totalWins++;
   });
@@ -94,5 +101,4 @@ export async function recalculatePlayerStats(steamId: string) {
     { upsert: true }
   );
 
-  console.log(`[Stats Recalculated] ${steamId} -> Kills: ${totalKills}, KD: ${kdRatio}, HS: ${headshotPct}%, ADR: ${adr}`);
 }

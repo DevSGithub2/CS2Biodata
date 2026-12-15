@@ -31,9 +31,9 @@ export async function storeMatchRecord(matchData: {
       { upsert: true }
     );
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Match Ingestion Error]", error);
-    return { success: false, error: error.message };
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -48,7 +48,8 @@ export async function getPlayerMatchHistory(steamId64: string, limit = 10) {
       .sort({ createdAt: -1 })
       .limit(limit)
       .toArray();
-  } catch (error) {
+  } catch {
+    // History is optional on the player page; an empty list is a safe fallback.
     return [];
   }
 }

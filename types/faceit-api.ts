@@ -53,3 +53,10 @@ export interface FaceitHistoryResponse {
 export interface FaceitMatchStatsResponse {
   rounds?: { teams?: { players?: FaceitTeamPlayer[] }[] }[];
 }
+
+// One item of GET /players/<id>/games/cs2/stats (per-match stats, newest first)
+export interface FaceitGameStatsItem {
+  matchId?: string;
+  created_at?: number;
+  stats?: FaceitStatMap;
+}
