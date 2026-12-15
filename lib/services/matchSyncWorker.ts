@@ -1,5 +1,5 @@
 import { decodeShareCode } from "@/lib/sharecode";
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 
 export async function processMatchSync(shareCode: string) {
   const decoded: any = decodeShareCode(shareCode);
@@ -7,7 +7,7 @@ export async function processMatchSync(shareCode: string) {
     throw new Error("Invalid match share code format.");
   }
 
-  const client = await clientPromise;
+  const client = await getMongoClient();
   const db = client.db("cs2biodata");
 
   const matchDocument = {

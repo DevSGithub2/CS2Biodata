@@ -1,4 +1,4 @@
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 
 export async function enrichInventoryWithPrices(steamId64: string, rawItems: any[]) {
   if (!rawItems || rawItems.length === 0) {
@@ -7,7 +7,7 @@ export async function enrichInventoryWithPrices(steamId64: string, rawItems: any
 
   let db;
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     db = client.db("cs2biodata");
 
     // Check existing inventory cache in MongoDB

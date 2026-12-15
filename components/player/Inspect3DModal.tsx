@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { X, ExternalLink, RotateCcw, Compass, Box } from "lucide-react";
 
 interface Inspect3DModalProps {
@@ -16,6 +17,8 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [autoRotate, setAutoRotate] = useState(false);
+  // The button that opened the modal, so keyboard focus can go back to it on close.
+  const openerRef = useRef<HTMLElement | null>(null);
 
   if (!isOpen || !item) return null;
 
@@ -68,25 +71,33 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
     setZoom(1);
   };
 
+  // Radix Dialog renders into <body> (so it sits above the Navbar), and handles accessibility:
+  // role="dialog", Esc to close, keeping Tab focus inside, and returning focus on close.
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-xl animate-in fade-in duration-200 font-mono"
-      onClick={onClose}
-    >
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl" />
+      <Dialog.Content
+        aria-describedby={undefined}
+        onOpenAutoFocus={() => { openerRef.current = document.activeElement as HTMLElement | null; }}
+        onCloseAutoFocus={(event) => { event.preventDefault(); openerRef.current?.focus(); }}
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 animate-in fade-in duration-200 font-mono focus:outline-none"
+        onClick={onClose}
+      >
       <div
         className="relative w-full max-w-6xl h-[88vh] rounded-2xl bg-[#060a12] border border-white/[0.12] shadow-[0_24px_90px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* CSFloat Tactical Top Bar */}
-        <div className="flex items-center justify-between px-6 py-3.5 border-b border-white/[0.08] bg-[#080d1a]/95">
-          <div className="flex items-center gap-3">
-            <span className="px-2.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/40 text-[10px] font-bold text-cyan-400 uppercase tracking-widest flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] bg-[#080d1a]/95">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="hidden sm:flex shrink-0 px-2.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/40 text-[10px] font-bold text-cyan-400 uppercase tracking-widest items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: "16s" }} />
-              3D SOURCE 2 INSPECT
+              ITEM INSPECT
             </span>
-            <h2 className="text-sm sm:text-base font-black text-white truncate max-w-md">
+            <Dialog.Title className="min-w-0 text-sm sm:text-base font-black text-white truncate max-w-md">
               {itemName}
-            </h2>
+            </Dialog.Title>
             {isStattrak && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-400">
                 StatTrak™
@@ -97,18 +108,20 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <a
               href={csfloatMarketUrl}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="View on CSFloat (opens in a new tab)"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 hover:border-cyan-400 text-xs font-bold text-cyan-300 transition-all shadow-[0_0_12px_rgba(6,182,212,0.2)]"
             >
-              <span>View On CSFloat</span>
+              <span className="hidden sm:inline">View On CSFloat</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
             <button
               onClick={onClose}
+              aria-label="Close item preview"
               className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 border border-white/[0.08] hover:border-rose-500/40 text-gray-400 hover:text-rose-300 transition-colors"
             >
               <X className="w-5 h-5" />
@@ -133,7 +146,7 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
           <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] pointer-events-none" />
 
           {/* Map Preset Selector HUD */}
-          <div className="absolute top-4 left-5 flex items-center gap-2 z-20">
+          <div className="absolute top-4 left-4 sm:left-5 right-4 flex flex-wrap items-center gap-2 z-20">
             <button
               onClick={() => setMapEnvironment("mirage")}
               className={"px-3 py-1 rounded text-xs font-bold transition-all border " + (mapEnvironment === "mirage" ? "bg-cyan-500/25 border-cyan-400 text-cyan-300 shadow-[0_0_12px_rgba(6,182,212,0.3)]" : "bg-black/70 border-white/10 text-gray-400 hover:text-white")}
@@ -230,9 +243,9 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
           </div>
 
           {/* Weapon Float / Spec Details Bottom Left */}
-          <div className="absolute bottom-5 left-6 z-20 pointer-events-none space-y-1 bg-black/75 p-3.5 rounded-xl border border-white/[0.08] backdrop-blur-md">
+          <div className="absolute bottom-16 sm:bottom-5 left-4 sm:left-6 right-4 sm:right-auto z-20 pointer-events-none space-y-1 bg-black/75 p-3.5 rounded-xl border border-white/[0.08] backdrop-blur-md">
             <span className="text-[10px] text-gray-400 uppercase tracking-widest block">
-              REALTIME SOURCE 2 PBR SHADER
+              ITEM PREVIEW
             </span>
             <div className="text-sm font-bold text-white flex items-center gap-2">
               <span>{itemName}</span>
@@ -243,7 +256,7 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
           </div>
 
           {/* Controls Bottom Right */}
-          <div className="absolute bottom-5 right-6 flex items-center gap-2 z-20">
+          <div className="absolute bottom-4 sm:bottom-5 right-4 sm:right-6 flex items-center gap-2 z-20">
             <button
               onClick={resetCamera}
               className="px-3 py-1.5 rounded-lg text-xs font-bold border bg-black/80 border-white/10 hover:border-white/20 text-gray-300 hover:text-white transition-all flex items-center gap-1.5"
@@ -251,12 +264,14 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
               <RotateCcw className="w-3.5 h-3.5" />
               <span>RESET</span>
             </button>
-            <div className="text-[10px] text-gray-400 bg-black/80 px-3 py-2 rounded-lg border border-white/[0.08]">
+            <div className="hidden sm:block text-[10px] text-gray-400 bg-black/80 px-3 py-2 rounded-lg border border-white/[0.08]">
               Left-Click + Drag: 360° Orbit • Scroll: Zoom
             </div>
           </div>
         </div>
       </div>
-    </div>
+      </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

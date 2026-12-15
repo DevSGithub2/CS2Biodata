@@ -1,4 +1,9 @@
-const STEAM_KEY = process.env.STEAM_API_KEY || "";
+import { requireEnv } from "@/lib/env";
+
+// Read per call so a missing key fails with a clear error at request time.
+function getSteamApiKey(): string {
+  return requireEnv("STEAM_API_KEY");
+}
 
 export async function resolveToSteamId64(query: string): Promise<string> {
   let clean = decodeURIComponent(query).trim();
@@ -19,95 +24,115 @@ export async function resolveToSteamId64(query: string): Promise<string> {
   }
 
   // 3. Resolve Vanity Custom URL through Steam API
+  // Read the key before the network call: a missing key is a setup problem, not a Steam outage.
+  const apiKey = getSteamApiKey();
+  let res: Response;
   try {
-    const res = await fetch(
-      `https://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/?key=${STEAM_KEY}&vanityurl=${encodeURIComponent(clean)}`,
-      { cache: "no-store" }
+    res = await fetch(
+      `https://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/?key=${apiKey}&vanityurl=${encodeURIComponent(clean)}`,
+      // Vanity names rarely change; 10 minutes keeps repeat searches off the Steam API
+      // while a newly claimed name still starts working quickly.
+      { next: { revalidate: 600 } }
     );
-    const data = await res.json();
-    if (data.response?.success === 1 && data.response.steamid) {
-      return data.response.steamid;
-    }
-  } catch (err) {
-    console.error("[Steam Resolve Error]", err);
+  } catch {
+    throw new SteamApiError("Could not reach the Steam Web API");
+  }
+  assertKeyAccepted(res);
+  if (!res.ok) {
+    throw new SteamApiError(`Steam vanity lookup failed with status ${res.status}`);
   }
 
+  const data = await res.json().catch(() => ({}));
+  if (data.response?.success === 1 && data.response.steamid) {
+    return data.response.steamid;
+  }
+
+  // No match: return the input unchanged so callers can report "player not found".
   return clean;
 }
 
-export async function fetchSteamProfileAndBans(steamId64: string) {
-  try {
-    const summaryUrl = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${STEAM_KEY}&steamids=${steamId64}`;
-    const bansUrl = `https://api.steampowered.com/ISteamUser/GetPlayerBans/v1/?key=${STEAM_KEY}&steamids=${steamId64}`;
-
-    const [sumRes, banRes] = await Promise.all([
-      fetch(summaryUrl, { cache: "no-store" }),
-      fetch(bansUrl, { cache: "no-store" })
-    ]);
-
-    const sumJson = await sumRes.json().catch(() => ({}));
-    const banJson = await banRes.json().catch(() => ({}));
-
-    const player = sumJson?.response?.players?.[0] || null;
-    const bans = banJson?.players?.[0] || null;
-
-    if (!player) {
-      console.warn(`[Steam Summary Warning] No player found for steamId: ${steamId64}`);
-    }
-
-    const numVacBans = bans?.NumberOfVACBans || 0;
-    const numGameBans = bans?.NumberOfGameBans || 0;
-    const isVacBanned = Boolean(bans?.VACBanned) || numVacBans > 0;
-    const isGameBanned = numGameBans > 0;
-
-    return {
-      steamId64,
-      personaName: player?.personaname || "Unknown Player",
-      profileUrl: player?.profileurl || `https://steamcommunity.com/profiles/${steamId64}`,
-      avatar: player?.avatarfull || player?.avatar || "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg",
-      country: player?.loccountrycode || "GLOBAL",
-      timeCreated: player?.timecreated || null,
-      isPublic: player ? player.communityvisibilitystate === 3 : false,
-      bans: {
-        vacBanned: isVacBanned,
-        numberOfVacBans: numVacBans,
-        numberOfGameBans: numGameBans,
-        gameBanned: isGameBanned,
-        hasBan: isVacBanned || isGameBanned,
-        daysSinceLastBan: bans?.DaysSinceLastBan || 0,
-        communityBanned: Boolean(bans?.CommunityBanned),
-        economyBan: bans?.EconomyBan || "none"
-      }
-    };
-  } catch (err) {
-    console.error("[Steam Fetch Error]", err);
-    return {
-      steamId64,
-      personaName: "CS2 Operative",
-      profileUrl: `https://steamcommunity.com/profiles/${steamId64}`,
-      avatar: "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg",
-      country: "GLOBAL",
-      timeCreated: null,
-      isPublic: false,
-      bans: {
-        vacBanned: false,
-        numberOfVacBans: 0,
-        numberOfGameBans: 0,
-        gameBanned: false,
-        hasBan: false,
-        daysSinceLastBan: 0,
-        communityBanned: false,
-        economyBan: "none"
-      }
-    };
+// Thrown when the Steam Web API itself fails (down, rate limited, bad key), so callers can
+// tell "Steam is unavailable" apart from "this player does not exist".
+export class SteamApiError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SteamApiError";
   }
+}
+
+// Steam answers 401/403 when STEAM_API_KEY is wrong or revoked. That is our configuration
+// problem (plain Error -> generic 500 + server log), not "Steam is down" (SteamApiError -> 502).
+function assertKeyAccepted(res: Response): void {
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(`Steam rejected STEAM_API_KEY (status ${res.status}). Check the key in .env.local / Heroku Config Vars.`);
+  }
+}
+
+const DEFAULT_STEAM_AVATAR = "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg";
+
+// Returns null when Steam has no account with this SteamID64.
+export async function fetchSteamProfileAndBans(steamId64: string) {
+  const summaryUrl = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${getSteamApiKey()}&steamids=${steamId64}`;
+  const bansUrl = `https://api.steampowered.com/ISteamUser/GetPlayerBans/v1/?key=${getSteamApiKey()}&steamids=${steamId64}`;
+
+  let sumRes: Response;
+  let banRes: Response;
+  try {
+    // Same 5-minute window as the MongoDB player cache in /api/player/audit.
+    [sumRes, banRes] = await Promise.all([
+      fetch(summaryUrl, { next: { revalidate: 300 } }),
+      fetch(bansUrl, { next: { revalidate: 300 } })
+    ]);
+  } catch {
+    throw new SteamApiError("Could not reach the Steam Web API");
+  }
+
+  assertKeyAccepted(sumRes);
+  // Without this check a Steam outage (non-JSON error page) would look like "player not found".
+  if (!sumRes.ok) {
+    throw new SteamApiError(`Steam player summary request failed with status ${sumRes.status}`);
+  }
+
+  const sumJson = await sumRes.json().catch(() => ({}));
+  const banJson = banRes.ok ? await banRes.json().catch(() => ({})) : {};
+
+  const player = sumJson?.response?.players?.[0];
+  if (!player) return null;
+
+  const bans = banJson?.players?.[0] || null;
+  const numVacBans = bans?.NumberOfVACBans || 0;
+  const numGameBans = bans?.NumberOfGameBans || 0;
+  const isVacBanned = Boolean(bans?.VACBanned) || numVacBans > 0;
+  const isGameBanned = numGameBans > 0;
+
+  return {
+    steamId64,
+    personaName: player.personaname || "Unknown Player",
+    profileUrl: player.profileurl || `https://steamcommunity.com/profiles/${steamId64}`,
+    avatar: player.avatarfull || player.avatar || DEFAULT_STEAM_AVATAR,
+    country: player.loccountrycode || "GLOBAL",
+    timeCreated: player.timecreated || null,
+    // Steam uses 3 for "public"; anything else hides inventory, friends and playtime.
+    isPublic: player.communityvisibilitystate === 3,
+    bans: {
+      vacBanned: isVacBanned,
+      numberOfVacBans: numVacBans,
+      numberOfGameBans: numGameBans,
+      gameBanned: isGameBanned,
+      hasBan: isVacBanned || isGameBanned,
+      daysSinceLastBan: bans?.DaysSinceLastBan || 0,
+      communityBanned: Boolean(bans?.CommunityBanned),
+      economyBan: bans?.EconomyBan || "none"
+    }
+  };
 }
 
 export async function fetchFriendNetworkAudit(steamId64: string) {
   try {
     const res = await fetch(
-      `https://api.steampowered.com/ISteamUser/GetFriendList/v0001/?key=${STEAM_KEY}&steamid=${steamId64}&relationship=friend`,
-      { cache: "no-store" }
+      `https://api.steampowered.com/ISteamUser/GetFriendList/v0001/?key=${getSteamApiKey()}&steamid=${steamId64}&relationship=friend`,
+      // Friend lists change slowly, and this call fans out into 2 more requests below.
+      { next: { revalidate: 600 } }
     );
     if (!res.ok) {
       return { totalFriends: 0, bannedFriendsCount: 0, friends: [], privateNetwork: true };
@@ -121,8 +146,8 @@ export async function fetchFriendNetworkAudit(steamId64: string) {
     const sampledIds = rawFriends.slice(0, 100).map((f: any) => f.steamid).join(",");
 
     const [fSumRes, fBanRes] = await Promise.all([
-      fetch(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${STEAM_KEY}&steamids=${sampledIds}`, { cache: "no-store" }),
-      fetch(`https://api.steampowered.com/ISteamUser/GetPlayerBans/v1/?key=${STEAM_KEY}&steamids=${sampledIds}`, { cache: "no-store" })
+      fetch(`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${getSteamApiKey()}&steamids=${sampledIds}`, { next: { revalidate: 600 } }),
+      fetch(`https://api.steampowered.com/ISteamUser/GetPlayerBans/v1/?key=${getSteamApiKey()}&steamids=${sampledIds}`, { next: { revalidate: 600 } })
     ]);
 
     const fSum = await fSumRes.json().catch(() => ({}));

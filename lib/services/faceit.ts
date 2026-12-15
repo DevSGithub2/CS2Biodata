@@ -1,14 +1,14 @@
-const FACEIT_KEY = process.env.FACEIT_API_KEY || "25fc7f60-1d05-4e33-8c47-31c0ed3a3e7d";
+import { requireEnv } from "@/lib/env";
 
 export async function fetchFaceitStats(steamId64: string) {
-  if (!FACEIT_KEY) return null;
-
   try {
+    const faceitApiKey = requireEnv("FACEIT_API_KEY");
+
     // 1. Fetch Player Details & Elo
     const playerRes = await fetch(
       `https://open.faceit.com/data/v4/players?game=cs2&game_player_id=${steamId64}`,
       {
-        headers: { Authorization: `Bearer ${FACEIT_KEY}` },
+        headers: { Authorization: `Bearer ${faceitApiKey}` },
         next: { revalidate: 60 },
       }
     );
@@ -26,7 +26,7 @@ export async function fetchFaceitStats(steamId64: string) {
       const statsRes = await fetch(
         `https://open.faceit.com/data/v4/players/${playerId}/stats/cs2`,
         {
-          headers: { Authorization: `Bearer ${FACEIT_KEY}` },
+          headers: { Authorization: `Bearer ${faceitApiKey}` },
           next: { revalidate: 60 },
         }
       );
@@ -39,7 +39,7 @@ export async function fetchFaceitStats(steamId64: string) {
       const matchStatsRes = await fetch(
         `https://open.faceit.com/data/v4/players/${playerId}/games/cs2/stats?offset=0&limit=30`,
         {
-          headers: { Authorization: `Bearer ${FACEIT_KEY}` },
+          headers: { Authorization: `Bearer ${faceitApiKey}` },
           next: { revalidate: 60 },
         }
       );

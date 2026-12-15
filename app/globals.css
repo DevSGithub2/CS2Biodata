@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+/* Accessibility: Tailwind's default gray-500 / zinc-500 reach only ~4:1 contrast on this
+   near-black theme. These slightly lighter shades reach ~5.3:1, meeting WCAG AA (4.5:1). */
+@theme {
+  --color-gray-500: rgb(128 135 150);
+  --color-zinc-500: rgb(128 135 150);
+}
+
+/* Visible focus ring for keyboard users (Tab). :focus-visible does not trigger on mouse clicks.
+   In the base layer so components with their own focus styles can still override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+  }
+}
+
 :root {
   color-scheme: dark;
 }

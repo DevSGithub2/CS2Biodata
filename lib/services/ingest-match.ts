@@ -1,4 +1,4 @@
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 
 export interface MatchPlayerStat {
   steamId64: string;
@@ -25,7 +25,7 @@ export interface MatchPayload {
 }
 
 export async function ingestMatchAndPropagatePlayers(matchData: MatchPayload) {
-  const client = await clientPromise;
+  const client = await getMongoClient();
   const db = client.db("cs2biodata");
 
   // 1. Store the primary match document

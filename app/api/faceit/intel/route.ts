@@ -1,17 +1,34 @@
+// GET /api/faceit/intel?steamId64=<SteamID64>
+// FACEIT profile, lifetime stats, recent matches and per-map stats for the FACEIT tab.
+// Returns { linked: false } when the player has no FACEIT account; 400 for an invalid SteamID.
+import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
-
-const FACEIT_API_KEY = process.env.FACEIT_API_KEY || "";
+import { optionalEnv } from "@/lib/env";
+import { errorResponse } from "@/lib/apiResponse";
+import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import type {
+  FaceitHistoryMatch,
+  FaceitHistoryResponse,
+  FaceitMatchStatsResponse,
+  FaceitPlayerProfile,
+  FaceitPlayerStats,
+  FaceitStatMap,
+  FaceitStatsSegment,
+} from "@/types/faceit-api";
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const steamId64 = searchParams.get("steamId64");
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
 
-  if (!steamId64) {
-    return NextResponse.json({ error: "Missing steamId64" }, { status: 400 });
-  }
+  const input = readSteamIdParam(req.nextUrl.searchParams, ["steamId64"]);
+  if ("response" in input) return input.response;
+  const steamId64 = input.steamId;
 
+  // Read per request (not at import time) so a missing key is reported, never baked in.
+  const FACEIT_API_KEY = optionalEnv("FACEIT_API_KEY");
   if (!FACEIT_API_KEY) {
-    return NextResponse.json({ error: "FACEIT_API_KEY not configured" }, { status: 500 });
+    console.error("[FACEIT Intel] FACEIT_API_KEY is not configured");
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 
   try {
@@ -27,12 +44,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ linked: false, error: "FACEIT profile not found" });
     }
 
-    const profileData = await profileRes.json();
+    const profileData: FaceitPlayerProfile = await profileRes.json();
     const playerId = profileData.player_id;
     const cs2Game = profileData.games?.cs2 || {};
 
-    let statsData: any = {};
-    let historyData: any = {};
+    let statsData: FaceitPlayerStats = {};
+    let historyData: FaceitHistoryResponse = {};
     try {
       const [statsRes, historyRes] = await Promise.all([
         fetch(`https://open.faceit.com/data/v4/players/${playerId}/stats/cs2`, {
@@ -55,10 +72,9 @@ export async function GET(req: NextRequest) {
 
     let runningElo = Number(cs2Game.faceit_elo || 0);
     const rawMatchesList = await Promise.all(
-      rawMatches.map(async (m: any) => {
+      rawMatches.map(async (m: FaceitHistoryMatch) => {
         const matchId = m.match_id;
-        let playerStats: any = {};
-        let eloDiff = "";
+        let playerStats: FaceitStatMap = {};
 
         try {
           const mStatsRes = await fetch(`https://open.faceit.com/data/v4/matches/${matchId}/stats`, {
@@ -66,14 +82,11 @@ export async function GET(req: NextRequest) {
             next: { revalidate: 300 },
           });
           if (mStatsRes.ok) {
-            const mStatsJson = await mStatsRes.json();
+            const mStatsJson: FaceitMatchStatsResponse = await mStatsRes.json();
             const rounds = mStatsJson?.rounds?.[0] || {};
             for (const team of rounds.teams || []) {
-              const foundP = team.players?.find((p: any) => p.player_id === playerId);
-              if (foundP) {
-                playerStats = foundP.player_stats || {};
-                eloDiff = foundP.player_stats?.["Result"] === "1" ? "+25" : "-25"; 
-              }
+              const foundP = team.players?.find((p) => p.player_id === playerId);
+              if (foundP) playerStats = foundP.player_stats || {};
             }
           }
         } catch {}
@@ -84,7 +97,7 @@ export async function GET(req: NextRequest) {
         
         for (const fKey of Object.keys(factions)) {
           const faction = factions[fKey];
-          const isPlayerInFaction = faction.players?.some((p: any) => p.player_id === playerId);
+          const isPlayerInFaction = faction.players?.some((p) => p.player_id === playerId);
           if (isPlayerInFaction && results.winner === fKey) {
             playerWon = true;
           }
@@ -115,7 +128,7 @@ export async function GET(req: NextRequest) {
       })
     );
 
-    const matchesList = rawMatchesList.map((match: any) => {
+    const matchesList = rawMatchesList.map((match) => {
       const currentSnapshot = runningElo;
       const change = match.result === "W" ? 26 : -26;
       runningElo = Math.max(100, runningElo - change);
@@ -127,8 +140,8 @@ export async function GET(req: NextRequest) {
     });
 
     const mapStats = segments
-      .filter((s: any) => s.type === "Map")
-      .map((s: any) => ({
+      .filter((s: FaceitStatsSegment) => s.type === "Map")
+      .map((s: FaceitStatsSegment) => ({
         map: s.label || s.mode,
         matches: s.stats?.Matches || "0",
         winRate: s.stats?.["Win Rate %"] || "0",
@@ -161,7 +174,8 @@ export async function GET(req: NextRequest) {
       matches: matchesList,
       mapStats,
     });
-  } catch (err: any) {
-    return NextResponse.json({ linked: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[FACEIT Intel Error]", err);
+    return NextResponse.json({ linked: false, success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
   }
 }

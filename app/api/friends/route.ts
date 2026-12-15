@@ -1,6 +1,12 @@
+// GET /api/friends?steamId64=<SteamID64>
+// The player's Steam friends (up to the Steam API limits) with VAC/game ban status for each,
+// banned friends first: { friends: [...] }. 400 for an invalid SteamID.
+import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
-
-const STEAM_API_KEY = process.env.STEAM_API_KEY || "";
+import { optionalEnv } from "@/lib/env";
+import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import type { PlayerSummary } from "@/types/cs2";
+import type { SteamFriendListEntry, SteamPlayerBans } from "@/types/steam-api";
 
 function chunkArray<T>(arr: T[], size = 100): T[][] {
   const chunks: T[][] = [];
@@ -11,15 +17,18 @@ function chunkArray<T>(arr: T[], size = 100): T[][] {
 }
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const steamId64 = searchParams.get("steamId64");
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
 
-  if (!steamId64) {
-    return NextResponse.json({ friends: [], error: "Missing steamId64" }, { status: 400 });
-  }
+  const input = readSteamIdParam(req.nextUrl.searchParams, ["steamId64"]);
+  if ("response" in input) return input.response;
+  const steamId64 = input.steamId;
 
+  // Read per request (not at import time) so a missing key is reported, never baked in.
+  const STEAM_API_KEY = optionalEnv("STEAM_API_KEY");
   if (!STEAM_API_KEY) {
-    return NextResponse.json({ friends: [], error: "Steam API key not configured" }, { status: 500 });
+    console.error("[Friends] STEAM_API_KEY is not configured");
+    return NextResponse.json({ friends: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
   }
 
   try {
@@ -33,7 +42,7 @@ export async function GET(req: NextRequest) {
     }
 
     const friendListData = await friendListRes.json();
-    const friendsRaw: any[] = friendListData?.friendslist?.friends || [];
+    const friendsRaw: SteamFriendListEntry[] = friendListData?.friendslist?.friends || [];
 
     if (friendsRaw.length === 0) {
       return NextResponse.json({ friends: [] });
@@ -42,7 +51,7 @@ export async function GET(req: NextRequest) {
     const boundedFriends = friendsRaw.slice(0, 5000);
     const friendSinceMap = new Map<string, number>();
     boundedFriends.forEach((f) => {
-      friendSinceMap.set(f.steamid, f.friend_since);
+      friendSinceMap.set(f.steamid, f.friend_since ?? 0);
     });
 
     const allIds = boundedFriends.map((f) => f.steamid);
@@ -57,7 +66,7 @@ export async function GET(req: NextRequest) {
           );
           if (!res.ok) return [];
           const data = await res.json();
-          return data?.response?.players || [];
+          return (data?.response?.players || []) as PlayerSummary[];
         })
       ),
       Promise.all(
@@ -68,7 +77,7 @@ export async function GET(req: NextRequest) {
           );
           if (!res.ok) return [];
           const data = await res.json();
-          return data?.players || [];
+          return (data?.players || []) as SteamPlayerBans[];
         })
       ),
     ]);
@@ -76,12 +85,12 @@ export async function GET(req: NextRequest) {
     const allPlayers = summariesResults.flat();
     const allBans = bansResults.flat();
 
-    const bansMap = new Map<string, any>();
+    const bansMap = new Map<string, SteamPlayerBans>();
     allBans.forEach((b) => {
       bansMap.set(b.SteamId, b);
     });
 
-    const enrichedFriends = allPlayers.map((p: any) => {
+    const enrichedFriends = allPlayers.map((p) => {
       const banInfo = bansMap.get(p.steamid);
       const isVacBanned = Boolean(banInfo?.VACBanned || (banInfo?.NumberOfVACBans || 0) > 0);
       const isCommunityBanned = Boolean(banInfo?.CommunityBanned);
@@ -89,8 +98,8 @@ export async function GET(req: NextRequest) {
       const isBanned = isVacBanned || isCommunityBanned || isGameBanned;
 
       let banType = "CLEAN";
-      if (isVacBanned) banType = `VAC BAN (${banInfo.DaysSinceLastBan}d ago)`;
-      else if (isGameBanned) banType = `GAME BAN (${banInfo.DaysSinceLastBan}d ago)`;
+      if (isVacBanned) banType = `VAC BAN (${banInfo?.DaysSinceLastBan}d ago)`;
+      else if (isGameBanned) banType = `GAME BAN (${banInfo?.DaysSinceLastBan}d ago)`;
       else if (isCommunityBanned) banType = "COMMUNITY BAN";
 
       const friendSince = friendSinceMap.get(p.steamid);
@@ -114,7 +123,8 @@ export async function GET(req: NextRequest) {
     enrichedFriends.sort((a, b) => (b.isBanned ? 1 : 0) - (a.isBanned ? 1 : 0));
 
     return NextResponse.json({ friends: enrichedFriends });
-  } catch (err: any) {
-    return NextResponse.json({ friends: [], error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[Friends Error]", err);
+    return NextResponse.json({ friends: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
   }
 }

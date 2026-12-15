@@ -1,28 +1,43 @@
-import { NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
+// POST /api/valve/sync-history  { authCode, knownCode, steamId? }
+//   Crawls up to 20 matches forward from knownCode for the signed-in user and saves them.
+//   401 if not signed in, 403 if steamId is someone else's, 400 for invalid codes.
+// GET  /api/valve/sync-history?steamId=...  Read-only list of saved matches.
+import { rateLimit } from "@/lib/rateLimit";
+import { NextRequest, NextResponse } from "next/server";
+import { authorizeAccountWrite } from "@/lib/apiAuth";
+import { errorResponse } from "@/lib/apiResponse";
+import { ValveHistorySyncSchema } from "@/lib/schemas";
+import { readSteamIdParam } from "@/lib/apiInput";
+import { getMongoClient } from "@/lib/mongodb";
 import { decodeShareCode } from "@/lib/sharecode";
 import * as Sentry from "@sentry/nextjs";
+import { requireEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
-const STEAM_API_KEY = process.env.STEAM_API_KEY;
+export async function POST(req: NextRequest) {
+  const limited = await rateLimit(req, "write");
+  if (limited) return limited;
 
-export async function POST(req: Request) {
   try {
-    const { steamId, authCode, knownCode } = await req.json();
-
-    if (!steamId || !authCode || !knownCode) {
-      return NextResponse.json(
-        { error: "steamId, authCode, and knownCode are required" },
-        { status: 400 }
-      );
+    const body = ValveHistorySyncSchema.safeParse(await req.json().catch(() => null));
+    if (!body.success) {
+      return errorResponse(body.error.issues[0]?.message ?? "Invalid request body", 400, "VALIDATION_ERROR");
     }
 
-    const client = await clientPromise;
+    // The account comes from the signed session, never from the request body.
+    const auth = authorizeAccountWrite(req.cookies, body.data.steamId);
+    if ("response" in auth) return auth.response;
+    const steamId = auth.steamId;
+    const { authCode, knownCode } = body.data;
+
+    const STEAM_API_KEY = requireEnv("STEAM_API_KEY");
+
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
     const collection = db.collection("valve_matches");
 
-    const matchesFound: any[] = [];
+    const matchesFound: { steamId: string; shareCode: string; decoded: ReturnType<typeof decodeShareCode>; syncedAt: Date }[] = [];
     let currentCode = knownCode.trim();
 
     // 1. First parse and save the known initial code
@@ -90,22 +105,23 @@ export async function POST(req: Request) {
       syncedCount: matchesFound.length,
       matches: matchesFound,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     Sentry.captureException(error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[Sync History Error]", error);
+    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
   }
 }
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const steamId = searchParams.get("steamId");
+export async function GET(req: NextRequest) {
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
 
-  if (!steamId) {
-    return NextResponse.json({ error: "steamId is required" }, { status: 400 });
-  }
+  const input = readSteamIdParam(req.nextUrl.searchParams, ["steamId"]);
+  if ("response" in input) return input.response;
+  const steamId = input.steamId;
 
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const matches = await client
       .db("cs2biodata")
       .collection("valve_matches")
@@ -115,7 +131,8 @@ export async function GET(req: Request) {
       .toArray();
 
     return NextResponse.json({ success: true, matches });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("[Sync History GET Error]", error);
+    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
   }
 }

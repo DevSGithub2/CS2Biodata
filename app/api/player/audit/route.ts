@@ -1,37 +1,59 @@
-import { getPlayerExtraSteamTelemetry } from "@/lib/services/steam";
+// GET /api/player/audit?query=<SteamID64 | vanity name | profile URL>
+// Builds the full player profile (Steam, bans, FACEIT, friends, inventory, matches).
+// Returns 400 for an empty query, 404 if Steam has no such player, 502 if Steam is down.
+import { rateLimit } from "@/lib/rateLimit";
 import { NextResponse } from "next/server";
-import { resolveToSteamId64, fetchSteamProfileAndBans, fetchFriendNetworkAudit } from "@/lib/services/steam";
+import {
+  resolveToSteamId64,
+  fetchSteamProfileAndBans,
+  fetchFriendNetworkAudit,
+  getPlayerExtraSteamTelemetry,
+  SteamApiError,
+} from "@/lib/services/steam";
+import { errorResponse } from "@/lib/apiResponse";
+import { SteamIdSchema } from "@/lib/schemas";
 import { fetchFaceitStats } from "@/lib/services/faceit";
 import { fetchCS2Inventory } from "@/lib/services/inventory";
 import { enrichInventoryWithPrices } from "@/lib/services/pricing";
 import { getPlayerMatchHistory } from "@/lib/services/matches";
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
+import { optionalEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const limited = await rateLimit(request, "lookup");
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("query")?.trim();
 
   if (!query) {
-    return NextResponse.json({ error: "Missing query parameter" }, { status: 400 });
+    return errorResponse("Enter a SteamID64, vanity name or Steam profile URL.", 400, "MISSING_QUERY");
   }
+
+  const playerNotFound = () =>
+    errorResponse("No Steam account matches this SteamID, vanity name or profile URL.", 404, "PLAYER_NOT_FOUND");
 
   try {
     const steamId64 = await resolveToSteamId64(query);
-    const STEAM_API_KEY = process.env.STEAM_API_KEY;
+    // resolveToSteamId64 returns the input unchanged when Steam can't resolve a vanity name.
+    if (!SteamIdSchema.safeParse(steamId64).success) {
+      return playerNotFound();
+    }
+    const STEAM_API_KEY = optionalEnv("STEAM_API_KEY");
 
     // 1. Check MongoDB Atlas Cached Player Record (5-minute TTL)
     let client;
     let db;
     try {
-      client = await clientPromise;
+      client = await getMongoClient();
       db = client.db("cs2biodata");
       const cached = await db.collection("players").findOne({
           steamId64,
           updatedAt: { $gt: new Date(Date.now() - 5 * 60 * 1000) }
       });
-      if (cached && (cached as any).steamLevel !== undefined && (cached as any).steamLevel > 0) {
+      if (cached && Number(cached.steamLevel) > 0) {
         return NextResponse.json({
           ...cached,
           source: "mongodb_cache",
@@ -48,7 +70,7 @@ export async function GET(request: Request) {
         if (!STEAM_API_KEY) return 0;
         const res = await fetch(
           `https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/?key=${STEAM_API_KEY}&steamid=${steamId64}`,
-          { cache: "no-store" }
+          { next: { revalidate: 300 } }
         );
         if (res.ok) {
           const json = await res.json();
@@ -67,8 +89,12 @@ export async function GET(request: Request) {
       getPlayerMatchHistory(steamId64, 5)
     ]);
 
+    if (!steamProfileRaw) {
+      return playerNotFound();
+    }
+
     // 3. Calculate dynamic tenure
-    const rawTime = (steamProfileRaw as any)?.timeCreated;
+    const rawTime = steamProfileRaw.timeCreated;
     const timeCreated = rawTime ? Number(rawTime) : null;
     const yearsOld = timeCreated
       ? Math.max(0, Math.floor((Date.now() - timeCreated * 1000) / (365.25 * 24 * 3600 * 1000)))
@@ -76,7 +102,7 @@ export async function GET(request: Request) {
 
     // Enriched Steam Profile object without mutating strictly typed interfaces
     const steamProfile = {
-      ...(steamProfileRaw as any),
+      ...steamProfileRaw,
       steamLevel: liveLevel,
       level: liveLevel,
       yearsOld,
@@ -87,7 +113,7 @@ export async function GET(request: Request) {
     const pricedInventory = await enrichInventoryWithPrices(steamId64, rawInventory.items);
 
     
-    const steamApiKey = process.env.STEAM_API_KEY || "";
+    const steamApiKey = optionalEnv("STEAM_API_KEY");
     let extraTelemetry = { playtimeHours: null, friendsCount: null };
     try {
       if (steamId64 && steamApiKey) {
@@ -135,7 +161,12 @@ export async function GET(request: Request) {
       ...auditPayload,
       source: "live_aggregated"
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[Player Audit Error]", err);
+    // Keep internal details (env var names, stack traces) out of the response.
+    if (err instanceof SteamApiError) {
+      return errorResponse("Steam is not responding right now. Please try again in a minute.", 502, "STEAM_UNAVAILABLE");
+    }
+    return errorResponse("Something went wrong while loading this player. Please try again.", 500, "INTERNAL_SERVER_ERROR");
   }
 }

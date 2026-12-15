@@ -1,22 +1,34 @@
-import { NextResponse } from "next/server";
+// POST /api/matches/sync  { shareCode, steamId64? }
+//   Queues a CS2 match (by share code) for processing, recorded as submitted by the
+//   signed-in user. 401 if not signed in, 403 if steamId64 is someone else's, 400 if invalid.
+import { rateLimit } from "@/lib/rateLimit";
+import { NextRequest, NextResponse } from "next/server";
 import { decodeMatchShareCode } from "@/lib/services/matchCodeDecoder";
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
+import { authorizeAccountWrite } from "@/lib/apiAuth";
+import { errorResponse } from "@/lib/apiResponse";
+import { ShareCodeBodySchema } from "@/lib/schemas";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  const limited = await rateLimit(request, "write");
+  if (limited) return limited;
+
   try {
-    const body = await request.json();
-    const { shareCode, steamId64 } = body;
-
-    if (!shareCode) {
-      return NextResponse.json({ error: "Missing shareCode" }, { status: 400 });
+    const body = ShareCodeBodySchema.safeParse(await request.json().catch(() => null));
+    if (!body.success) {
+      return errorResponse(body.error.issues[0]?.message ?? "Invalid request body", 400, "VALIDATION_ERROR");
     }
 
-    const decoded = decodeMatchShareCode(shareCode.trim());
+    const auth = authorizeAccountWrite(request.cookies, body.data.steamId64 ?? body.data.steamId);
+    if ("response" in auth) return auth.response;
+    const { shareCode } = body.data;
+
+    const decoded = decodeMatchShareCode(shareCode);
     if (!decoded) {
       return NextResponse.json({ error: "Invalid CS2 share code format" }, { status: 400 });
     }
 
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     // Upsert into matches collection
@@ -28,7 +40,7 @@ export async function POST(request: Request) {
           shareCode: shareCode.trim(),
           reservationId: decoded.reservationId,
           tvPort: decoded.tvPort,
-          submittedBy: steamId64 || "anonymous",
+          submittedBy: auth.steamId,
           status: "queued_for_telemetry",
           updatedAt: new Date()
         },
@@ -44,7 +56,8 @@ export async function POST(request: Request) {
       matchId: decoded.matchId,
       status: "queued_for_telemetry"
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[Match Sync Error]", err);
+    return errorResponse("Could not queue this match. Please try again.", 500, "INTERNAL_SERVER_ERROR");
   }
 }

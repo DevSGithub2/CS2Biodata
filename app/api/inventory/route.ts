@@ -1,4 +1,10 @@
+// GET /api/inventory?steamId64=<SteamID64>
+// The player's CS2 inventory from Steam Community, sorted by rarity: { items: [...] }.
+// Private inventories return an empty list. 400 for an invalid SteamID.
+import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
+import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import type { SteamInventoryDescription, SteamInventoryPage, SteamInventoryTag } from "@/types/steam-api";
 
 const STEAM_CDN = "https://community.cloudflare.steamstatic.com/economy/image/";
 
@@ -14,15 +20,15 @@ const RARITY_WEIGHT: Record<string, number> = {
 };
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const steamId64 = searchParams.get("steamId64");
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
 
-  if (!steamId64) {
-    return NextResponse.json({ error: "Missing steamId64 parameter" }, { status: 400 });
-  }
+  const input = readSteamIdParam(req.nextUrl.searchParams, ["steamId64"]);
+  if ("response" in input) return input.response;
+  const steamId64 = input.steamId;
 
   try {
-    let allDescriptions: any[] = [];
+    let allDescriptions: SteamInventoryDescription[] = [];
     let startAssetId: string | null = null;
     let hasMore = true;
     let iterations = 0;
@@ -43,7 +49,7 @@ export async function GET(req: NextRequest) {
 
       if (!res.ok) break;
 
-      const json = await res.json();
+      const json: SteamInventoryPage = await res.json();
       if (json?.descriptions && Array.isArray(json.descriptions)) {
         allDescriptions = allDescriptions.concat(json.descriptions);
       }
@@ -63,12 +69,12 @@ export async function GET(req: NextRequest) {
       return true;
     });
 
-    const items = uniqueDescriptions.map((desc: any) => {
-      const tags = desc.tags || [];
-      const typeTag = tags.find((t: any) => t.category === "Type")?.internal_name?.toLowerCase() || "";
-      const weaponTag = tags.find((t: any) => t.category === "Weapon")?.name || "";
-      const exteriorTag = tags.find((t: any) => t.category === "Exterior")?.name || "";
-      const rarityColor = (tags.find((t: any) => t.category === "Rarity")?.color || "b0c3d9").toLowerCase();
+    const items = uniqueDescriptions.map((desc) => {
+      const tags: SteamInventoryTag[] = desc.tags || [];
+      const typeTag = tags.find((t) => t.category === "Type")?.internal_name?.toLowerCase() || "";
+      const weaponTag = tags.find((t) => t.category === "Weapon")?.name || "";
+      const exteriorTag = tags.find((t) => t.category === "Exterior")?.name || "";
+      const rarityColor = (tags.find((t) => t.category === "Rarity")?.color || "b0c3d9").toLowerCase();
       const marketName = desc.market_name || desc.name || "CS2 Item";
       const lowerName = marketName.toLowerCase();
 
@@ -79,7 +85,7 @@ export async function GET(req: NextRequest) {
         if (match) nametag = match[1];
       }
 
-      const stickerDesc = desc.descriptions?.find((d: any) => d.value?.includes("sticker_info") || d.value?.includes("Sticker:"));
+      const stickerDesc = desc.descriptions?.find((d) => d.value?.includes("sticker_info") || d.value?.includes("Sticker:"));
       const stickers = stickerDesc ? stickerDesc.value.replace(/<[^>]*>?/gm, "").replace("Sticker: ", "") : null;
 
       // 100% Granular Discrete Categorization
@@ -154,10 +160,11 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    items.sort((a: any, b: any) => b.rarityScore - a.rarityScore);
+    items.sort((a, b) => b.rarityScore - a.rarityScore);
 
     return NextResponse.json({ items });
-  } catch (err: any) {
-    return NextResponse.json({ items: [], error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[Inventory Error]", err);
+    return NextResponse.json({ items: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
   }
 }

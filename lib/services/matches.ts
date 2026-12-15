@@ -1,4 +1,4 @@
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 
 export async function storeMatchRecord(matchData: {
   matchId: string;
@@ -17,7 +17,7 @@ export async function storeMatchRecord(matchData: {
   }>;
 }) {
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     await db.collection("matches").updateOne(
@@ -39,7 +39,7 @@ export async function storeMatchRecord(matchData: {
 
 export async function getPlayerMatchHistory(steamId64: string, limit = 10) {
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     return await db

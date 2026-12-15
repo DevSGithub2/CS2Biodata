@@ -1,15 +1,17 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Trophy, Search, CheckCircle2 } from "lucide-react";
+import { Search, CheckCircle2 } from "lucide-react";
 import { TacticalLogo } from "@/components/ui/TacticalLogo";
+import type { SessionUser } from "@/types/api";
 
 export function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
 
   useEffect(() => {
     fetch("/api/auth/session", { cache: "no-store" })
@@ -43,14 +45,11 @@ export function Navbar() {
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
                 <span className="text-base font-black tracking-widest text-white group-hover:text-cyan-300 transition-colors">
-                  CS2<span className="text-cyan-400">BIODATA</span>
-                </span>
-                <span className="px-1.5 py-0.2 text-[9px] bg-cyan-950/80 text-cyan-300 border border-cyan-600/40 rounded tracking-tighter">
-                  v2.4
+                  CS2<span className="text-cyan-400">BioData</span>
                 </span>
               </div>
               <span className="text-[9px] tracking-wider text-gray-500 uppercase">
-                Combat Telemetry System
+                CS2 Player Lookup
               </span>
             </div>
           </Link>
@@ -67,17 +66,6 @@ export function Navbar() {
             >
               Home
             </Link>
-            <Link
-              href="/leaderboards"
-              className={`relative px-4 py-2 text-xs font-semibold tracking-wider uppercase flex items-center gap-2 transition-all duration-200 ${
-                pathname === "/leaderboards"
-                  ? "text-cyan-300 bg-cyan-950/30 border-b-2 border-cyan-400 shadow-[inset_0_-8px_12px_-8px_rgba(0,255,204,0.3)]"
-                  : "text-gray-400 hover:text-gray-200 hover:bg-white/[0.02]"
-              }`}
-            >
-              <Trophy className="w-3.5 h-3.5 text-amber-400" />
-              <span>Leaderboards</span>
-            </Link>
           </nav>
         </div>
 
@@ -88,10 +76,11 @@ export function Navbar() {
               <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 pointer-events-none" />
               <input
                 type="text"
+                aria-label="Search for a player"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search SteamID64, URL, Persona..."
-                className="w-72 bg-[#080d14] border border-cyan-950 text-gray-200 text-xs pl-9 pr-4 py-2 focus:outline-none focus:border-cyan-500/70 focus:ring-1 focus:ring-cyan-500/30 transition-all font-mono placeholder:text-gray-600"
+                className="w-72 bg-[#080d14] border border-cyan-950 text-gray-200 text-xs pl-9 pr-4 py-2 focus:outline-none focus:border-cyan-500/70 focus:ring-1 focus:ring-cyan-500/30 transition-all font-mono placeholder:text-gray-500"
               />
             </div>
           </form>
@@ -104,9 +93,11 @@ export function Navbar() {
                 className="flex items-center gap-2.5 rounded-lg border border-cyan-500/30 bg-[#080d14] px-3 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-950/30"
               >
                 {user.avatar ? (
-                  <img
+                  <Image
                     src={user.avatar}
                     alt={user.personaName}
+                    width={24}
+                    height={24}
                     className="h-6 w-6 rounded-full border border-cyan-500/50 object-cover"
                   />
                 ) : (
@@ -129,6 +120,9 @@ export function Navbar() {
               </form>
             </div>
           ) : (
+            // A plain <a> is intended: this API route redirects to Steam, so it needs a
+            // full page navigation, not a client-side <Link> transition.
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
             <a
               href="/api/auth/steam/login"
               className="flex items-center gap-2 rounded-lg bg-[#1a243d] border border-sky-500/30 px-3.5 py-1.5 text-xs font-bold text-sky-400 hover:bg-sky-500/20 hover:border-sky-400 transition cursor-pointer"

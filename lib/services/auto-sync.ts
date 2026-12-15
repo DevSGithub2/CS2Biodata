@@ -1,8 +1,9 @@
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
+import { optionalEnv } from "@/lib/env";
 
 export async function triggerPassiveSync(steamId: string) {
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     const tokenDoc = await db.collection("valvetokens").findOne({ steamId });
@@ -20,7 +21,7 @@ export async function triggerPassiveSync(steamId: string) {
     );
 
     // Invoke crawler endpoint asynchronously without awaiting
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const baseUrl = optionalEnv("NEXT_PUBLIC_APP_URL") ?? "http://localhost:3000";
     fetch(`${baseUrl}/api/valve/crawl?steamId=${steamId}`, { method: "POST" }).catch(() => {});
   } catch (err) {
     console.error("[AutoSync] Passive trigger error:", err);

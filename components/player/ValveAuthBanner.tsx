@@ -51,7 +51,8 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
       const data = await res.json();
 
       if (!res.ok || data.error) {
-        throw new Error(data.error || "Failed to link Valve credentials");
+        // API errors look like { error: { message } } (lib/apiResponse.ts).
+        throw new Error(data.error?.message || data.error || "Failed to link Valve credentials");
       }
 
       setFeedback({ type: "success", message: "Autonomous sync enabled. Match crawler actively monitoring." });
@@ -131,10 +132,11 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
         <form onSubmit={handleSync} className="relative z-10 mt-4 border-t border-white/[0.08] pt-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
+              <label htmlFor="valve-auth-code" className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
                 Game Authentication Code <span className="text-cyan-400">*</span>
               </label>
               <input
+                id="valve-auth-code"
                 type="text"
                 value={authCode}
                 onChange={(e) => setAuthCode(e.target.value)}
@@ -145,10 +147,11 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
+              <label htmlFor="valve-share-code" className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
                 Latest Match Sharing Code <span className="text-zinc-500 text-[10px] lowercase">(optional seed)</span>
               </label>
               <input
+                id="valve-share-code"
                 type="text"
                 value={shareCode}
                 onChange={(e) => setShareCode(e.target.value)}

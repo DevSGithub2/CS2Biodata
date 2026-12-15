@@ -282,7 +282,9 @@ export function FaceitTab({ data }: FaceitTabProps) {
       </div>
 
       {/* 3. OFFICIAL MATCH HISTORY TABLE WITH ROOM LINKS */}
-      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1014] shadow-2xl">
+      <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0e1014] shadow-2xl">
+        {/* min width keeps the 12-column table readable; on phones it scrolls sideways */}
+        <div className="min-w-[720px]">
         <div className="grid grid-cols-12 items-center gap-2 border-b border-white/[0.08] bg-black/60 px-4 py-3 text-[11px] font-black uppercase tracking-wider text-zinc-400">
           <div className="col-span-2">Date</div>
           <div className="col-span-2">Score</div>
@@ -296,9 +298,9 @@ export function FaceitTab({ data }: FaceitTabProps) {
 
         <div className="max-h-[620px] overflow-y-auto divide-y divide-white/[0.04]">
           {loading ? (
-            <div className="py-16 text-center text-xs text-zinc-500 font-mono">Loading real-time FACEIT data...</div>
+            <div className="py-16 px-4 text-left lg:text-center text-xs text-zinc-500 font-mono">Loading real-time FACEIT data...</div>
           ) : matches.length === 0 ? (
-            <div className="py-16 text-center text-xs text-zinc-500 font-mono">No recent match history found.</div>
+            <div className="py-16 px-4 text-left lg:text-center text-xs text-zinc-500 font-mono">No recent match history found.</div>
           ) : (
             matches.map((m: any) => {
               const matchEloNum = Number(m.elo ?? m.playerElo ?? 0);
@@ -376,6 +378,7 @@ export function FaceitTab({ data }: FaceitTabProps) {
               );
             })
           )}
+        </div>
         </div>
       </div>
     </div>

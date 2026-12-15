@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { getOfficialFaceitBadge, getFaceitLevelFromElo, getPremierTier } from "@/lib/cs2-assets";
 import { FaceitSkillBadge } from "@/components/ui/FaceitSkillBadge";
 import { getSteamLevelStyle } from "@/lib/utils/steamLevel";
@@ -155,17 +156,17 @@ const faceitBadgeObj = resolvedFaceitLevel ? getOfficialFaceitBadge(resolvedFace
         {/* Ambient background glow */}
         <div className="absolute top-0 right-1/4 w-96 h-32 bg-cyan-500/[0.04] blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row items-center justify-between gap-6 w-full">
+        <div className="relative z-10 flex flex-col 2xl:flex-row items-center justify-between gap-6 w-full">
         {/* Left Cluster: Player Avatar & Identity + Profile Info Card */}
-        <div className="flex flex-col lg:flex-row items-center gap-6 lg:gap-8 w-full xl:w-auto">
+        <div className="flex flex-col lg:flex-row items-center gap-6 lg:gap-8 w-full 2xl:w-auto">
           {/* Section 1: Left - Player Avatar & Personal Metadata */}
-          <div className="flex items-center gap-4 sm:gap-5">
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full sm:w-auto">
             {/* Avatar with Status Indicator */}
             <div className="flex flex-col items-center shrink-0">
               <div className="relative">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-white/[0.12] bg-[#0c1322] shadow-lg">
+                <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-white/[0.12] bg-[#0c1322] shadow-lg">
                   {avatar ? (
-                    <img src={avatar} alt={personaName} className="w-full h-full object-cover" />
+                    <Image src={avatar} alt={personaName} fill sizes="96px" loading="eager" className="object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center font-mono font-bold text-gray-500">CS2</div>
                   )}
@@ -199,9 +200,9 @@ const faceitBadgeObj = resolvedFaceitLevel ? getOfficialFaceitBadge(resolvedFace
             </div>
 
             {/* Persona, Badges & Actions */}
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight font-mono">
+            <div className="flex flex-col gap-2 min-w-0 w-full sm:w-auto items-center sm:items-start text-center sm:text-left">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight font-mono break-words min-w-0">
                   {personaName}
                 </h1>
                 <span
@@ -224,7 +225,7 @@ const faceitBadgeObj = resolvedFaceitLevel ? getOfficialFaceitBadge(resolvedFace
               </div>
 
               {/* Original Buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => setShowDrawer(true)}
@@ -260,7 +261,7 @@ const faceitBadgeObj = resolvedFaceitLevel ? getOfficialFaceitBadge(resolvedFace
           
 
           {/* Section 2: Middle - Dynamic Steam Telemetry Grid Template */}
-          <div className="shrink-0 w-full xl:w-auto">
+          <div className="shrink-0 w-full lg:w-auto">
             <SteamTelemetryCard
               steamId64={steamId64}
               friendCode={steamIdToCsFriendCode(steamId64)}
@@ -292,7 +293,7 @@ const faceitBadgeObj = resolvedFaceitLevel ? getOfficialFaceitBadge(resolvedFace
           </div>
 
           {/* Section 3: Right - Competitive Ranks & Security Standing */}
-          <div className="flex flex-wrap items-center justify-start xl:justify-end gap-3 w-full xl:w-auto xl:ml-auto shrink-0">
+          <div className="flex flex-wrap items-center justify-start 2xl:justify-end gap-3 w-full 2xl:w-auto 2xl:ml-auto shrink-0">
             {/* Premier Rating Badge */}
             <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] min-w-[140px]">
               <div className="p-2 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
@@ -310,9 +311,11 @@ const faceitBadgeObj = resolvedFaceitLevel ? getOfficialFaceitBadge(resolvedFace
             <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] min-w-[140px]">
               <div className="p-1 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center min-w-[36px] min-h-[36px]">
                 {resolvedFaceitLevel ? (
-                  <img
+                  <Image
                     src={`/faceit/faceit${resolvedFaceitLevel}.svg`}
                     alt={`FACEIT Level ${resolvedFaceitLevel}`}
+                    width={28}
+                    height={28}
                     className="w-7 h-7 object-contain drop-shadow-[0_0_10px_rgba(255,100,0,0.4)]"
                   />
                 ) : (

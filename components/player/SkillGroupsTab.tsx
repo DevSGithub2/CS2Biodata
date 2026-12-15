@@ -185,7 +185,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
                 PREMIER
               </span>
               <span className="text-xs text-gray-400">{activeSeason.season}</span>
-              <span className="text-gray-600">•</span>
+              <span aria-hidden="true" className="text-gray-600">•</span>
               <span className="text-[11px] text-cyan-400/80">{activeSeason.timeAgo}</span>
             </div>
             {historicSeasons.length > 0 && (
@@ -233,7 +233,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
               </div>
 
               {historicSeasons.length === 0 ? (
-                <div className="text-center py-3 text-xs text-gray-600">
+                <div className="text-center py-3 text-xs text-gray-500">
                   No historical seasons on record.
                 </div>
               ) : (
@@ -275,7 +275,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
                   className="w-9 h-9 object-contain drop-shadow-[0_2px_10px_rgba(255,85,0,0.35)]"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full border border-white/[0.1] bg-white/[0.02] flex items-center justify-center text-[10px] font-bold text-gray-600">
+                <div className="w-9 h-9 rounded-full border border-white/[0.1] bg-white/[0.02] flex items-center justify-center text-[10px] font-bold text-gray-500">
                   —
                 </div>
               )}
@@ -382,7 +382,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
                           unoptimized
                         />
                       ) : (
-                        <span className="text-[10px] text-gray-600 font-bold">
+                        <span className="text-[10px] text-gray-500 font-bold">
                           —
                         </span>
                       )}
@@ -398,7 +398,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
                           unoptimized
                         />
                       ) : (
-                        <span className="text-[10px] text-gray-600 font-bold">
+                        <span className="text-[10px] text-gray-500 font-bold">
                           —
                         </span>
                       )}
@@ -447,7 +447,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
       />
     </div>
   ) : (
-                  <span className="text-[10px] text-gray-600 font-bold">—</span>
+                  <span className="text-[10px] text-gray-500 font-bold">—</span>
                 )}
               </div>
             </div>
@@ -461,10 +461,10 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
               {csgo.wins !== undefined && csgo.wins !== null ? `${csgo.wins} WINS` : "—"}
             </div>
             <div className="flex items-center gap-6">
-              <div className="w-14 text-center text-[10px] text-gray-600 font-bold">
+              <div className="w-14 text-center text-[10px] text-gray-500 font-bold">
                 —
               </div>
-              <div className="w-14 text-center text-[10px] text-gray-600 font-bold">
+              <div className="w-14 text-center text-[10px] text-gray-500 font-bold">
                 {getRankBadgePath(csgo.bestRankId) ? (
                   <div className="relative w-14 h-6 mx-auto">
                     <Image

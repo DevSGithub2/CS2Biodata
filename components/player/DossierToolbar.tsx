@@ -35,26 +35,24 @@ export function DossierToolbar({ data, onSyncComplete }: DossierToolbarProps) {
 
   return (
     <div className="w-full bg-[#05080e]/95 border-b border-cyan-950/70 backdrop-blur-md font-mono select-none relative z-20">
-      <div className="max-w-[1700px] w-full mx-auto px-6 sm:px-12 py-2.5 flex items-center justify-between gap-4">
+      <div className="max-w-[1700px] w-full mx-auto px-6 sm:px-12 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 whitespace-nowrap">
         
-        {/* Left: GC Bot Status */}
+        {/* Left: GC bot label. The site can't see whether the Heroku worker is running,
+            so this names the feature instead of claiming a live "online" status. */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 px-2.5 py-1 rounded bg-emerald-950/40 border border-emerald-500/30 text-emerald-400">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-            </span>
-            <span className="text-xs font-bold tracking-wider uppercase">GC BOT ONLINE</span>
+            <span aria-hidden="true" className="inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            <span className="text-xs font-bold tracking-wider uppercase">Premier Rank Bot</span>
           </div>
 
-          <span className="text-gray-700 hidden sm:inline">•</span>
+          <span aria-hidden="true" className="text-gray-700 hidden sm:inline">•</span>
           <span className="text-xs text-gray-400 tracking-wider hidden sm:inline">
             APPID 730 PROTOCOL
           </span>
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {statusMsg && (
             <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2.5 py-1 rounded">
               <CheckCircle2 className="w-3.5 h-3.5" />

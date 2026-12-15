@@ -4,7 +4,7 @@ import bz2 from "unbzip2-stream";
 import fs from "fs";
 import path from "path";
 import { parseEvent } from "@laihoe/demoparser2";
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 
 export async function processDemo(matchId: string, demoUrl: string) {
   const demoPath = path.join("/tmp", `${matchId}.dem`);
@@ -100,7 +100,7 @@ export async function processDemo(matchId: string, demoUrl: string) {
     });
 
     const scoreboard = Object.values(stats);
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2pulse");
 
     await db.collection("matches").updateOne(

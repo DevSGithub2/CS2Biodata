@@ -4,8 +4,8 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, ChevronRight } from "lucide-react";
 
-// Verified Pro SteamID64 Registry
-const PRO_PLAYERS = [
+// Example profile shown under the search box so visitors can try the site in one click.
+const EXAMPLE_PROFILES = [
   { name: "DevS_101", steamId: "https://steamcommunity.com/id/DevS_101" }
 ];
 
@@ -37,6 +37,7 @@ export function SearchBar() {
 
           <input
             type="text"
+            aria-label="Steam profile URL, vanity name or SteamID64"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Paste Steam profile URL, Vanity ID, or SteamID64..."
@@ -46,20 +47,22 @@ export function SearchBar() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="relative shrink-0 bg-gradient-to-r from-cyan-400 to-cyan-300 hover:from-cyan-300 hover:to-cyan-200 text-black font-black text-xs sm:text-sm px-8 py-4 tracking-widest uppercase transition-all duration-150 active:scale-95 flex items-center gap-1.5 shadow-[0_0_15px_rgba(0,255,204,0.4)]"
+            aria-label="Analyze player"
+            className="relative shrink-0 bg-gradient-to-r from-cyan-400 to-cyan-300 hover:from-cyan-300 hover:to-cyan-200 text-black font-black text-xs sm:text-sm px-4 sm:px-8 py-4 tracking-widest uppercase transition-all duration-150 active:scale-95 flex items-center gap-1.5 shadow-[0_0_15px_rgba(0,255,204,0.4)]"
           >
-            <span>{isSubmitting ? "SYNCING..." : "ANALYZE"}</span>
+            {/* Text hidden on phones so the input keeps enough room; aria-label names the button. */}
+            <span className="hidden sm:inline">{isSubmitting ? "SYNCING..." : "ANALYZE"}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </form>
 
-      {/* Pro Profiles Quick-Select */}
+      {/* Example profile quick-select */}
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-gray-400">
         <span className="uppercase text-gray-500 font-bold tracking-wider text-[11px] mr-1">
-          OPERATIVE PROFILES:
+          TRY AN EXAMPLE:
         </span>
-        {PRO_PLAYERS.map((pro) => (
+        {EXAMPLE_PROFILES.map((pro) => (
           <button
             key={pro.name}
             type="button"

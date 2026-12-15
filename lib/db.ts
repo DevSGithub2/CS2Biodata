@@ -1,16 +1,17 @@
 import mongoose from "mongoose";
+import { requireEnv } from "@/lib/env";
 
-const MONGODB_URI = process.env.MONGODB_URI;
+type MongooseCache = {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+};
 
-if (!MONGODB_URI) {
-  throw new Error("Please define the MONGODB_URI environment variable inside .env.local");
+declare global {
+  // Kept on `global` so hot reloads in development reuse the same connection.
+  var mongoose: MongooseCache | undefined;
 }
 
-let cached = (global as any).mongoose;
-
-if (!cached) {
-  cached = (global as any).mongoose = { conn: null, promise: null };
-}
+const cached: MongooseCache = (global.mongoose ??= { conn: null, promise: null });
 
 async function dbConnect() {
   if (cached.conn) {
@@ -22,7 +23,7 @@ async function dbConnect() {
       bufferCommands: false,
     };
 
-    cached.promise = mongoose.connect(MONGODB_URI!, opts).then((mongooseInstance) => {
+    cached.promise = mongoose.connect(requireEnv("MONGODB_URI"), opts).then((mongooseInstance) => {
       return mongooseInstance;
     });
   }

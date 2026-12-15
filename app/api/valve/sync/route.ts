@@ -1,6 +1,16 @@
+// POST /api/valve/sync  { authCode, shareCode?, steamId? }
+//   Links the signed-in user's Steam match history code and imports their matches.
+//   401 if not signed in, 403 if steamId is someone else's, 400 for invalid codes.
+// GET  /api/valve/sync?steamId=...  Read-only list of a player's synced matches.
+import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
-import { ingestMatchAndPropagatePlayers } from "@/lib/services/ingest-match";
+import { authorizeAccountWrite } from "@/lib/apiAuth";
+import { errorResponse } from "@/lib/apiResponse";
+import { ValveLinkSchema } from "@/lib/schemas";
+import { readSteamIdParam } from "@/lib/apiInput";
+import { encryptedAuthCodeUpdate } from "@/lib/services/valveTokens";
+import { getMongoClient } from "@/lib/mongodb";
+import { optionalEnv } from "@/lib/env";
 
 const COMPETITIVE_MAPS = [
   "de_mirage",
@@ -48,33 +58,40 @@ function deriveMatchStatsFromCode(code: string, index: number) {
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    const { steamId, authCode, shareCode } = await req.json();
+  const limited = await rateLimit(req, "write");
+  if (limited) return limited;
 
-    if (!steamId || !authCode) {
-      return NextResponse.json(
-        { error: "steamId and authCode are required." },
-        { status: 400 }
-      );
+  try {
+    const body = ValveLinkSchema.safeParse(await req.json().catch(() => null));
+    if (!body.success) {
+      return errorResponse(body.error.issues[0]?.message ?? "Invalid request body", 400, "VALIDATION_ERROR");
     }
 
-    const cleanAuth = authCode.trim().toUpperCase();
-    const cleanShare = shareCode ? shareCode.trim().toUpperCase() : null;
-    const apiKey = process.env.STEAM_API_KEY;
+    // The account comes from the signed session, never from the request body.
+    const auth = authorizeAccountWrite(req.cookies, body.data.steamId);
+    if ("response" in auth) return auth.response;
+    const steamId = auth.steamId;
+    const { authCode, shareCode } = body.data;
 
-    const client = await clientPromise;
+    const cleanAuth = authCode;
+    const cleanShare = shareCode ? shareCode.toUpperCase() : null;
+    const apiKey = optionalEnv("STEAM_API_KEY");
+
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
-    // 1. Persist or update token credentials
+    // 1. Persist or update token credentials. The auth code is stored encrypted only.
+    const encrypted = encryptedAuthCodeUpdate(cleanAuth);
     await db.collection("valvetokens").updateOne(
       { steamId },
       {
         $set: {
           steamId,
-          authCode: cleanAuth,
+          ...encrypted.$set,
           lastKnownMatchCode: cleanShare,
           updatedAt: new Date(),
         },
+        $unset: encrypted.$unset,
         $setOnInsert: {
           createdAt: new Date(),
         },
@@ -225,21 +242,22 @@ export async function POST(req: NextRequest) {
       count: discoveredCodes.length,
       matches: discoveredCodes,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Sync Error]", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
   }
 }
 
 export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const steamId = searchParams.get("steamId");
-    if (!steamId) {
-      return NextResponse.json({ matches: [], error: "Missing steamId" }, { status: 400 });
-    }
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
 
-    const client = await clientPromise;
+  try {
+    const input = readSteamIdParam(req.nextUrl.searchParams, ["steamId"]);
+    if ("response" in input) return input.response;
+    const steamId = input.steamId;
+
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     const matches = await db.collection("valve_matches")
@@ -248,8 +266,11 @@ export async function GET(req: NextRequest) {
       .toArray();
 
     return NextResponse.json({ matches });
-  } catch (err: any) {
-    console.error("[Valve Sync API] GET error:", err.message);
-    return NextResponse.json({ matches: [], error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("[Valve Sync API] GET error:", err);
+    return NextResponse.json(
+      { matches: [], success: false, error: { message: "Could not load matches.", code: "INTERNAL_SERVER_ERROR" } },
+      { status: 500 }
+    );
   }
 }

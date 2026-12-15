@@ -15,3 +15,20 @@ export interface ApiErrorResponse {
 }
 
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
+
+// The logged-in user as returned by GET /api/auth/session (fields the UI reads).
+export interface SessionUser {
+  steamId: string;
+  personaName: string;
+  avatar?: string;
+}
+
+// A row of the MongoDB "users" collection, as shown on the /admin/users page.
+export interface StoredUser {
+  steamId: string;
+  personaName?: string;
+  avatar?: string;
+  profileUrl?: string;
+  hasAuthCode?: boolean;
+  lastLogin?: Date;
+}

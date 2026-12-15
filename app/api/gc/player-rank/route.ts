@@ -1,10 +1,17 @@
+// GET /api/gc/player-rank?steamId64=<SteamID64 | vanity name | profile URL>
+// Premier rating, map ranks and Wingman rank that the GC worker saved for a player.
+// Always answers 200: a player who never synced (or any failure) gets an "uncalibrated" record,
+// which is what the player page shows in that case.
+import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
-import { MongoClient } from "mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 import { resolveToSteamId64 } from "@/lib/services/steam";
-
-const uri = process.env.MONGODB_URI || "";
+import type { PlayerRankRecord, StoredDossier } from "@/types/gc";
 
 export async function GET(req: NextRequest) {
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
+
   const { searchParams } = new URL(req.url);
   const rawQuery = searchParams.get("steamId64")?.trim();
 
@@ -18,12 +25,6 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!uri) {
-    return NextResponse.json({ error: "Database not configured" }, { status: 500 });
-  }
-
-  let client: MongoClient | null = null;
-
   try {
     // 1. Universal Resolution: Convert any input (vanity, URL, SteamID) to 17-digit numeric SteamID64
     let targetSteamId64 = rawQuery;
@@ -32,34 +33,34 @@ export async function GET(req: NextRequest) {
         const resolved = await resolveToSteamId64(rawQuery);
         if (resolved) targetSteamId64 = resolved;
       } catch (resolveErr) {
-        console.warn("[GC Rank] SteamID resolution failed for:", rawQuery);
+        console.error("[GC Rank] SteamID resolution failed:", resolveErr);
       }
     }
 
-    client = new MongoClient(uri);
-    await client.connect();
+    // Shared connection pool (lib/mongodb.ts) instead of a new connection per request.
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     // 2. Strict ID search in player_ranks
-    let record: any = await db.collection("player_ranks").findOne({
+    let record = (await db.collection("player_ranks").findOne({
       $or: [{ steamId64: targetSteamId64 }, { steamId: targetSteamId64 }]
-    });
+    })) as PlayerRankRecord | null;
 
     // 3. Fallback to dossiers strictly matching targetSteamId64
     if (!record || !record.premier?.activeSeason?.rating) {
-      const dossier: any = await db.collection("dossiers").findOne({
+      const dossier = (await db.collection("dossiers").findOne({
         $or: [
           { steamId64: targetSteamId64 },
           { steamId: targetSteamId64 },
           { "identifiers.steamID64": targetSteamId64 },
           { "steam.identifiers.steamID64": targetSteamId64 }
         ]
-      });
+      })) as StoredDossier | null;
 
       if (dossier) {
         // Look for rank_type_id: 6 (Premier) inside protobuf rankings array if present
         const premierRanking = Array.isArray(dossier.rankings)
-          ? dossier.rankings.find((r: any) => r.rank_type_id === 6 || r.rank_type_id === 2)
+          ? dossier.rankings.find((r) => r.rank_type_id === 6 || r.rank_type_id === 2)
           : null;
 
         const rating = Number(
@@ -106,7 +107,7 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json(record);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[GC Player Rank Error]:", err);
     return NextResponse.json({
       steamId64: rawQuery,
@@ -115,9 +116,5 @@ export async function GET(req: NextRequest) {
       wingman: { wins: 0, rankId: 0, bestRankId: 0 },
       isCalibrated: false,
     });
-  } finally {
-    if (client) {
-      await client.close();
-    }
   }
 }

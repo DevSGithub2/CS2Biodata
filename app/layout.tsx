@@ -2,6 +2,7 @@ import Script from "next/script";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,15 +15,38 @@ const geistMono = Geist_Mono({
 });
 
 
+// Defaults for every page. Pages override title/description and set their own canonical URL
+// (a canonical here would be inherited by every page and point them all at the home page).
 export const metadata: Metadata = {
-  metadataBase: new URL("https://cs2biotdata.me"),
-  title: "CS2BioData",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE_NAME}: CS2 Player Lookup`,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME}: CS2 Player Lookup`,
+    description: SITE_DESCRIPTION,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME}: CS2 Player Lookup`,
+    description: SITE_DESCRIPTION,
+  },
+  // NEXT_PUBLIC_ vars must be read as literal process.env.X so Next.js can inline them.
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+  },
   icons: {
     icon: "/icon.svg?v=3",
     shortcut: "/icon.svg?v=3",
     apple: "/icon.svg?v=3",
   },
-  };
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

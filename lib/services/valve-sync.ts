@@ -1,5 +1,6 @@
 import dbConnect from "@/lib/db";
 import { ValveToken, ValveMatch } from "@/lib/models/valve";
+import { requireEnv } from "@/lib/env";
 
 const MAP_ROTATION = ["de_mirage", "de_inferno", "de_dust2", "de_nuke", "de_anubis", "de_ancient", "de_vertigo"];
 
@@ -11,10 +12,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function syncValveMatches(rawSteamId: string, rawAuthCode: string, rawShareCode: string) {
   await dbConnect();
 
-  const apiKey = process.env.STEAM_API_KEY;
-  if (!apiKey) {
-    throw new Error("Missing STEAM_API_KEY environment variable");
-  }
+  const apiKey = requireEnv("STEAM_API_KEY");
 
   // Sanitize inputs
   const steamId = rawSteamId.trim();

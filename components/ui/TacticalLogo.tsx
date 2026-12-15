@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 
 export function TacticalLogo({ className = "w-7 h-7" }: { className?: string }) {

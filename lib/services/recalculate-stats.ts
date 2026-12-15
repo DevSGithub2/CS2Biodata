@@ -1,8 +1,9 @@
-import clientPromise from "../mongodb";
+import { getMongoClient } from "../mongodb";
 import https from "https";
+import { optionalEnv } from "@/lib/env";
 
 async function fetchSteamLifetimeStats(steamId: string): Promise<any> {
-  const apiKey = process.env.STEAM_API_KEY;
+  const apiKey = optionalEnv("STEAM_API_KEY");
   if (!apiKey) return null;
 
   const url = `https://api.steampowered.com/ISteamUserStats/GetUserStatsForGame/v2/?appid=730&key=${apiKey}&steamid=${steamId}`;
@@ -41,7 +42,7 @@ async function fetchSteamLifetimeStats(steamId: string): Promise<any> {
 }
 
 export async function recalculatePlayerStats(steamId: string) {
-  const client = await clientPromise;
+  const client = await getMongoClient();
   const db = client.db("cs2biodata");
 
   const matches = await db.collection("valve_matches")
