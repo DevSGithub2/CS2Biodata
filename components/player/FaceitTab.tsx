@@ -1,31 +1,17 @@
 "use client";
 
 import { FaceitSkillBadge } from "@/components/ui/FaceitSkillBadge";
-function getFaceitLevelFromElo(elo: number | null | undefined, fallbackLevel?: number | null): number {
-  const e = Number(elo) || 0;
-  if (e >= 2001) return 10;
-  if (e >= 1751) return 9;
-  if (e >= 1531) return 8;
-  if (e >= 1351) return 7;
-  if (e >= 1201) return 6;
-  if (e >= 1051) return 5;
-  if (e >= 901) return 4;
-  if (e >= 751) return 3;
-  if (e >= 501) return 2;
-  if (e >= 1) return 1;
-  return Math.max(1, Math.min(10, Number(fallbackLevel) || 1));
-}
-
-import React, { useMemo,  useEffect, useState  } from "react";
-import { getOfficialFaceitBadge, getMapThumbnail } from "@/lib/cs2-assets";
+import React, { useMemo, useEffect, useState } from "react";
+import { getFaceitLevelFromElo, getMapThumbnail } from "@/lib/cs2-assets";
+import type { FaceitTabMatch, PlayerFaceitData, PlayerPageData } from "@/types/player";
 import { ExternalLink, Flame } from "lucide-react";
 
 interface FaceitTabProps {
-  data?: any;
+  data?: PlayerPageData;
 }
 
 export function FaceitTab({ data }: FaceitTabProps) {
-  const [faceitData, setFaceitData] = useState<any>(null);
+  const [faceitData, setFaceitData] = useState<PlayerFaceitData | null>(null);
   const [loading, setLoading] = useState(true);
 
     const targetSteamId = data?.steamId64 || data?.player?.steamId || data?.steam?.steamid;
@@ -62,21 +48,21 @@ export function FaceitTab({ data }: FaceitTabProps) {
   const lifetime = activeFaceit?.lifetime || {};
   const nickname = activeFaceit?.nickname ?? data?.steam?.personaname ?? "CS2 Operative";
   const avatar = activeFaceit?.avatar || data?.steam?.avatarfull || "";
-  const matches = faceitData?.matches || [];
+  // Memoised so the hooks below don't see a new empty array on every render.
+  const matches = useMemo<FaceitTabMatch[]>(() => faceitData?.matches || [], [faceitData]);
   const faceitProfileUrl = `https://www.faceit.com/en/players/${nickname}`;
 
   const resolvedLevel = elo ? getFaceitLevelFromElo(Number(elo)) : (Number(skillLevel) || 1);
-  const levelBadge = getOfficialFaceitBadge(resolvedLevel);
 
   const peakElo = useMemo(() => {
     if (!matches || matches.length === 0) return Number(elo || 1558);
-    const maxMatchElo = Math.max(...matches.map((m: any) => Number(m.elo || m.playerElo || 0)));
+    const maxMatchElo = Math.max(...matches.map((m) => Number(m.elo || m.playerElo || 0)));
     return Math.max(Number(elo || 0), maxMatchElo);
   }, [matches, elo]);
 
   const recentForm = useMemo(() => {
     if (!matches || matches.length === 0) return ["W", "L", "W", "W", "L"];
-    return matches.slice(0, 5).map((m: any) => (m.isWin || m.result === "W" ? "W" : "L"));
+    return matches.slice(0, 5).map((m) => (m.isWin || m.result === "W" ? "W" : "L"));
   }, [matches]);
 
   return (
@@ -302,11 +288,9 @@ export function FaceitTab({ data }: FaceitTabProps) {
           ) : matches.length === 0 ? (
             <div className="py-16 px-4 text-left lg:text-center text-xs text-zinc-500 font-mono">No recent match history found.</div>
           ) : (
-            matches.map((m: any) => {
-              const matchEloNum = Number(m.elo ?? m.playerElo ?? 0);
+            matches.map((m) => {
               const rowElo = Number(m.elo || m.playerElo || m.eloAfter || 0);
               const rowLvl = rowElo > 0 ? getFaceitLevelFromElo(rowElo) : (Number(m.skillLevel || m.skill_level || skillLevel) || 1);
-              const lvlBadge = getOfficialFaceitBadge(rowLvl);
               const mapThumb = getMapThumbnail(m.map);
               const roomUrl = m.id && m.id.length > 5 
                 ? `https://www.faceit.com/en/cs2/room/${m.id}` 

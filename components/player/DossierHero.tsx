@@ -2,12 +2,12 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { getOfficialFaceitBadge, getFaceitLevelFromElo, getPremierTier } from "@/lib/cs2-assets";
-import { FaceitSkillBadge } from "@/components/ui/FaceitSkillBadge";
+import { getFaceitLevelFromElo, getPremierTier } from "@/lib/cs2-assets";
 import { getSteamLevelStyle } from "@/lib/utils/steamLevel";
-import { ExternalLink, Calendar, Database, X, Copy, Check, ShieldCheck, ShieldAlert, Award } from "lucide-react";
+import { ExternalLink, Calendar, Database, X, Copy, Check, ShieldCheck, ShieldAlert } from "lucide-react";
 import { SteamTelemetryCard } from "@/components/player/SteamTelemetryCard";
 import { steamIdToCsFriendCode } from "@/lib/steamFriendCode";
+import type { PlayerPageData } from "@/types/player";
 
 // Official CS2 Premier Medal Icon
 function CS2PremierIcon({ className = "w-4 h-4", color = "#ffdb38" }: { className?: string; color?: string }) {
@@ -37,25 +37,10 @@ function FaceitLogoIcon({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
-function getSteamLevelTier(lvl: number) {
-  const tier = Math.floor((Math.max(0, lvl) % 100) / 10);
-  const styles: Record<number, { border: string; text: string; bg: string; glow: string }> = {
-    0: { border: "border-zinc-400/70", text: "text-zinc-300", bg: "bg-zinc-800/40", glow: "shadow-[0_0_10px_rgba(155,155,155,0.3)]" },
-    1: { border: "border-red-500/80", text: "text-red-400", bg: "bg-red-950/40", glow: "shadow-[0_0_10px_rgba(192,41,66,0.35)]" },
-    2: { border: "border-orange-500/80", text: "text-orange-400", bg: "bg-orange-950/40", glow: "shadow-[0_0_10px_rgba(217,91,38,0.35)]" },
-    3: { border: "border-yellow-500/80", text: "text-yellow-400", bg: "bg-yellow-950/40", glow: "shadow-[0_0_10px_rgba(228,175,18,0.35)]" },
-    4: { border: "border-emerald-500/80", text: "text-emerald-400", bg: "bg-emerald-950/40", glow: "shadow-[0_0_10px_rgba(67,130,68,0.35)]" },
-    5: { border: "border-sky-500/80", text: "text-sky-400", bg: "bg-sky-950/40", glow: "shadow-[0_0_10px_rgba(58,128,232,0.4)]" },
-    6: { border: "border-purple-500/80", text: "text-purple-400", bg: "bg-purple-950/40", glow: "shadow-[0_0_10px_rgba(138,67,182,0.4)]" },
-    7: { border: "border-pink-500/80", text: "text-pink-400", bg: "bg-pink-950/40", glow: "shadow-[0_0_10px_rgba(216,70,180,0.4)]" },
-    8: { border: "border-rose-700/80", text: "text-rose-400", bg: "bg-rose-950/40", glow: "shadow-[0_0_10px_rgba(112,39,55,0.4)]" },
-    9: { border: "border-amber-700/80", text: "text-amber-500", bg: "bg-amber-950/40", glow: "shadow-[0_0_10px_rgba(139,94,52,0.35)]" },
-  };
-  return styles[tier] || styles[0];
-}
-
-export function DossierHero({ data }: { data: any }) {
+export function DossierHero({ data }: { data: PlayerPageData }) {
   const [showDrawer, setShowDrawer] = useState(false);
+  // Read the clock once on mount: rendering must not call Date.now() (React requires pure renders).
+  const [now] = useState(() => Date.now());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const steam = data?.steam || data?.player || {};
@@ -72,11 +57,9 @@ export function DossierHero({ data }: { data: any }) {
   // Level & Age Parsing
   const rawLvl = data?.steamLevel ?? steam?.steamLevel ?? steam?.level ?? data?.level;
   const steamLevel = rawLvl !== undefined && rawLvl !== null ? Number(rawLvl) : null;
-  const levelStyle = getSteamLevelTier(steamLevel || 0);
 
   const rawTime = steam?.timeCreated ?? steam?.timecreated ?? data?.timeCreated;
   const timeCreated = rawTime ? Number(rawTime) : null;
-  const yearsOld = data?.yearsOld ?? (timeCreated ? Math.floor((Date.now() - (timeCreated * 1000)) / (365.25 * 24 * 3600 * 1000)) : null);
   const createdDate = timeCreated
     ? new Date(timeCreated * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric" })
     : null;
@@ -96,24 +79,6 @@ export function DossierHero({ data }: { data: any }) {
     0
   );
   
-  // Resolved Telemetry metrics
-  const calculatedFriendsCount = (() => {
-    if (typeof steam?.friendsCount === "number" && steam.friendsCount >= 0) return steam.friendsCount;
-    if (typeof data?.friendsCount === "number" && data.friendsCount >= 0) return data.friendsCount;
-    if (Array.isArray(data?.friends)) return data.friends.length;
-    if (Array.isArray(steam?.friends)) return steam.friends.length;
-    return null;
-  })();
-
-  const calculatedPlaytime = (() => {
-    const pt = steam?.playtimeTotalHours ?? data?.playtimeTotalHours ?? data?.stats?.playtime ?? steam?.cs2Playtime;
-    if (pt) {
-      return typeof pt === "number" ? `${Math.round(pt)} hrs` : (pt.includes("hrs") ? pt : `${pt} hrs`);
-    }
-    return null;
-  })();
-
-  const premierWins = Number(premier?.activeSeason?.wins ?? premier?.wins ?? 0);
   const isPremierRanked = premierRating > 0;
 
   const rawCommends = data?.commendations || steam?.commendations || data?.gc?.commendations || {};
@@ -128,7 +93,6 @@ export function DossierHero({ data }: { data: any }) {
 
   // FACEIT State
   const faceitElo = Number(faceit?.elo || data?.faceitElo || 0);
-  const faceitBadge = getOfficialFaceitBadge(faceitElo);
 
   // Security / VAC State
   const isVacBanned = bans?.vacBanned || bans?.vac_banned || bans?.numberOfVACBans > 0;
@@ -140,13 +104,12 @@ export function DossierHero({ data }: { data: any }) {
   const rawFaceitElo = Number(data?.faceit?.elo ?? data?.player?.faceit?.elo ?? 0);
   const rawFaceitLevel = data?.faceit?.skill_level ?? data?.faceit?.level ?? data?.player?.faceit?.skill_level ?? data?.player?.faceit?.level;
   const resolvedFaceitLevel = rawFaceitElo > 0 ? getFaceitLevelFromElo(rawFaceitElo) : (rawFaceitLevel ? Number(rawFaceitLevel) : null);
-const faceitBadgeObj = resolvedFaceitLevel ? getOfficialFaceitBadge(resolvedFaceitLevel) : null;
 
 
 
   const steamLevelTier = getSteamLevelStyle(Number(steamLevel || 0));
   const accountAgeYears = timeCreated
-    ? Math.max(0, Math.floor((Date.now() - Number(timeCreated) * 1000) / (1000 * 60 * 60 * 24 * 365.25)))
+    ? Math.max(0, Math.floor((now - Number(timeCreated) * 1000) / (1000 * 60 * 60 * 24 * 365.25)))
     : null;
 
 

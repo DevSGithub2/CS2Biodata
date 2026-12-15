@@ -40,8 +40,8 @@ export function ValveSyncModal({ steamId, onSyncComplete }: ValveSyncModalProps)
         setIsOpen(false);
         setResultMsg(null);
       }, 2500);
-    } catch (err: any) {
-      setResultMsg(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      setResultMsg(`Error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setLoading(false);
     }

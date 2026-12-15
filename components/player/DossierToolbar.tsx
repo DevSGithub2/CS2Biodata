@@ -1,21 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import { RefreshCw, UserPlus, CheckCircle2 } from "lucide-react";
+import { RefreshCw, UserPlus } from "lucide-react";
+import type { PlayerPageData } from "@/types/player";
 
 interface DossierToolbarProps {
-  data: any;
-  onSyncComplete?: () => void;
+  data: PlayerPageData;
 }
 
 const GC_BOT_URL = "https://steamcommunity.com/id/unabashe58648dwarshi";
 
-export function DossierToolbar({ data, onSyncComplete }: DossierToolbarProps) {
+export function DossierToolbar({ data }: DossierToolbarProps) {
   const [syncing, setSyncing] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-
-  const steam = data?.steam || {};
-  const steamId64 = steam?.steamId64 || data?.steamId64 || "";
 
   const handleSync = async () => {
     try {
@@ -25,6 +21,7 @@ export function DossierToolbar({ data, onSyncComplete }: DossierToolbarProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ steamId: data?.steamId64 || data?.player?.steamId }),
       });
+      // Reload so every section shows the freshly crawled matches.
       window.location.reload();
     } catch (e) {
       console.error("Manual sync failed:", e);
@@ -53,13 +50,6 @@ export function DossierToolbar({ data, onSyncComplete }: DossierToolbarProps) {
 
         {/* Right: Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {statusMsg && (
-            <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2.5 py-1 rounded">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {statusMsg}
-            </span>
-          )}
-
           <a
             href={GC_BOT_URL}
             target="_blank"

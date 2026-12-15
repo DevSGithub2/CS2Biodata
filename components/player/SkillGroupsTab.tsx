@@ -3,25 +3,11 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { getPremierTier, COMPETITIVE_RANKS, getOfficialFaceitBadge } from "@/lib/cs2-assets";
+import type { MapRankEntry, PlayerPageData, PremierSeasonHistoryItem } from "@/types/player";
 
-interface MapRankItem {
-  mapId: string;
-  name?: string;
-  wins?: number;
-  rankId?: number;
-  bestRankId?: number;
-}
-
-interface PremierSeasonItem {
-  season: string;
-  year?: string;
-  wins?: number;
-  currentRating?: number;
-  bestRating?: number;
-}
 
 interface SkillGroupsTabProps {
-  data?: any;
+  data?: PlayerPageData;
 }
 
 function OfficialPremierRatingBanner({
@@ -111,7 +97,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
     bestRating: premier.activeSeason?.bestRating || (resolvedRating > 0 ? resolvedRating : null),
   };
 
-  const historicSeasons: PremierSeasonItem[] = Array.isArray(premier.seasons)
+  const historicSeasons: PremierSeasonHistoryItem[] = Array.isArray(premier.seasons)
     ? premier.seasons
     : [];
 
@@ -123,7 +109,7 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
   const faceitBadge = hasFaceit ? getOfficialFaceitBadge(faceitLvl || 1) : null;
 
   // Ingested Map Calibration Telemetry
-  const incomingMapRanks: MapRankItem[] = Array.isArray(data?.mapRanks)
+  const incomingMapRanks: MapRankEntry[] = Array.isArray(data?.mapRanks)
     ? data.mapRanks
     : [];
 

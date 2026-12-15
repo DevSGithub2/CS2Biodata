@@ -3,9 +3,20 @@
 import React, { useState, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, ExternalLink, RotateCcw, Compass, Box } from "lucide-react";
+import type { InventoryItem } from "@/types/player";
+
+// Inventory items from /api/inventory, plus Steam/CSFloat field names other sources use.
+type InspectableItem = Partial<InventoryItem> & {
+  market_hash_name?: string;
+  icon_url?: string;
+  icon_url_large?: string;
+  image?: string;
+  floatvalue?: number | string;
+  is_stattrak?: boolean;
+};
 
 interface Inspect3DModalProps {
-  item: any | null;
+  item: InspectableItem | null;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -16,7 +27,6 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
-  const [autoRotate, setAutoRotate] = useState(false);
   // The button that opened the modal, so keyboard focus can go back to it on close.
   const openerRef = useRef<HTMLElement | null>(null);
 
@@ -33,7 +43,6 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
 
   const itemWear = item.wear || (item.floatvalue ? "Float: " + Number(item.floatvalue).toFixed(4) : "Field-Tested");
   const itemType = item.type || item.weapon || "Knife / Melee";
-  const itemRarity = item.rarity?.name || item.rarity || "Covert";
   const isStattrak = item.is_stattrak || itemName.includes("StatTrak™");
 
   const csfloatMarketUrl = "https://csfloat.com/search?sort_by=lowest_price&market_hash_name=" + encodeURIComponent(itemName);

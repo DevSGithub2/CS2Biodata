@@ -1,22 +1,187 @@
-// Shapes of the data the player page tabs read. Fields are optional where the
-// API (or older records in MongoDB) may leave them out.
+// The player page data: the /api/player/audit response merged with /api/gc/player-rank.
+// Older stored records use other field names (snake_case, lowercase Steam names), so the
+// components read several alternatives and every field here is optional.
 
-// The parts of the /api/player/audit response that the tabs use.
 export interface PlayerBans {
   vacBanned?: boolean;
+  vac_banned?: boolean;
   numberOfVacBans?: number;
+  numberOfVACBans?: number;
+  numberOfGameBans?: number;
   communityBanned?: boolean;
+  community_banned?: boolean;
   economyBan?: string;
+}
+
+export interface Commendations {
+  friendly?: number;
+  leader?: number;
+  teacher?: number;
+  cmd_friendly?: number;
+  cmd_leader?: number;
+  cmd_teaching?: number;
+}
+
+export interface PremierSeason {
+  name?: string;
+  rating?: number;
+  wins?: number;
+  bestRating?: number;
+  lastUpdated?: string;
+}
+
+// A past Premier season as listed in the Skill Groups tab.
+export interface PremierSeasonHistoryItem {
+  season: string;
+  year?: string;
+  wins?: number;
+  currentRating?: number;
+  bestRating?: number;
+}
+
+export interface PremierData {
+  activeSeason?: PremierSeason;
+  rating?: number;
+  score?: number;
+  wins?: number;
+  seasons?: PremierSeasonHistoryItem[];
+}
+
+export interface RankEntry {
+  rank_type_id?: number;
+  rank_id?: number;
+  score?: number;
+  wins?: number;
+}
+
+export interface MapRankEntry {
+  mapId: string;
+  name?: string;
+  wins?: number;
+  rankId?: number;
+  bestRankId?: number;
+}
+
+export interface ModeRank {
+  wins?: number | null;
+  rankId?: number;
+  bestRankId?: number;
+}
+
+// One match in the FACEIT tab (from /api/faceit, see lib/services/faceit.ts).
+export interface FaceitTabMatch {
+  id?: string;
+  date?: string;
+  time?: string;
+  isWin?: boolean;
+  result?: string;
+  score?: string;
+  level?: number;
+  skillLevel?: number;
+  skill_level?: number;
+  elo?: number;
+  playerElo?: number;
+  eloAfter?: number;
+  eloChange?: number;
+  rating?: number;
+  kda?: string;
+  kd?: number;
+  adr?: number;
+  map?: string;
+}
+
+// FACEIT data as /api/faceit returns it, plus older field names some records still use.
+export interface PlayerFaceitData {
+  registered?: boolean;
+  nickname?: string;
+  player_id?: string;
+  avatar?: string;
+  country?: string;
+  region?: string;
+  elo?: number;
+  faceit_elo?: number;
+  faceitElo?: number;
+  level?: number;
+  skillLevel?: number;
+  skill_level?: number;
+  activated_at?: string;
+  lifetime?: { matches?: number | string; winRate?: string; kdRatio?: number | string; headshots?: string };
+  matches?: FaceitTabMatch[];
+  rankingCountry?: number;
+  country_ranking?: number;
+  rankingGlobal?: number;
+  global_ranking?: number;
+  player?: { ranking_country?: number; ranking_global?: number };
+}
+
+export interface SteamProfileData {
+  steamId64?: string;
+  steamid?: string;
+  steamId?: string;
+  personaName?: string;
+  personaname?: string;
+  avatar?: string;
+  avatarfull?: string;
+  country?: string;
+  loccountrycode?: string;
+  profileUrl?: string;
+  profileurl?: string;
+  customURL?: string;
+  vanity?: string;
+  timeCreated?: number;
+  timecreated?: number;
+  personaState?: number;
+  personastate?: number;
+  steamLevel?: number;
+  level?: number;
+  playerLevel?: number;
+  xpLevel?: number;
+  friendsCount?: number;
+  friends?: unknown[];
+  playtimeHours?: number;
+  playtimeTotalHours?: number;
+  cs2Playtime?: number | string;
+  cs2RecentHours?: number;
+  isPublic?: boolean;
+  premier_rank?: number;
+  bans?: PlayerBans;
+  commendations?: Commendations;
+  faceit?: PlayerFaceitData;
+  premier?: PremierData;
 }
 
 export interface PlayerPageData {
   steamId64?: string;
+  steam?: SteamProfileData;
+  player?: SteamProfileData;
   bans?: PlayerBans;
-  steam?: {
-    steamId64?: string;
-    isPublic?: boolean;
-    bans?: PlayerBans;
-  };
+  faceit?: PlayerFaceitData;
+  faceitElo?: number;
+  premier?: PremierData;
+  premierRating?: number;
+  premierWins?: number;
+  premier_rank?: number;
+  wins?: number;
+  rankings?: RankEntry[];
+  mapRanks?: MapRankEntry[];
+  wingman?: ModeRank;
+  csgo?: ModeRank;
+  commendations?: Commendations;
+  gc?: { commendations?: Commendations };
+  steamLevel?: number;
+  level?: number;
+  playerLevel?: number;
+  xpLevel?: number;
+  cs2ProfileRank?: number;
+  cs2RecentHours?: number;
+  timeCreated?: number;
+  yearsOld?: number;
+  friendsCount?: number;
+  friends?: unknown[];
+  playtimeHours?: number;
+  playtimeTotalHours?: number;
+  stats?: { playtime?: number | string };
+  loccountrycode?: string;
 }
 
 // One item from GET /api/inventory.

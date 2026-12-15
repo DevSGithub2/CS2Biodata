@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calendar, Crosshair, Trophy } from "lucide-react";
+import { Calendar, Crosshair } from "lucide-react";
 
 interface ValveMatchRecord {
   matchId: string;
@@ -12,7 +12,7 @@ interface ValveMatchRecord {
   scoreCT: number;
   scoreT: number;
   winnerTeam: "CT" | "TERRORIST" | "TIE";
-  players: any[];
+  players: unknown[];
 }
 
 export function ValveMatchesTab({ steamId }: { steamId: string }) {
@@ -43,7 +43,7 @@ export function ValveMatchesTab({ steamId }: { steamId: string }) {
       <div className="rounded-xl border border-white/5 bg-[#12141a] p-8 text-center">
         <Crosshair className="mx-auto h-8 w-8 text-zinc-600 mb-2" />
         <p className="text-sm font-semibold text-zinc-400">No official Valve matches synced yet.</p>
-        <p className="text-xs text-zinc-600 mt-1">Use "Sync Valve History" to import your match telemetry.</p>
+        <p className="text-xs text-zinc-600 mt-1">Use &quot;Sync Valve History&quot; to import your match telemetry.</p>
       </div>
     );
   }

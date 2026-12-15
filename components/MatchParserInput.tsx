@@ -6,7 +6,7 @@ import { Terminal, Send, CheckCircle2, AlertCircle } from "lucide-react";
 export function MatchParserInput() {
   const [shareCode, setShareCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<{ id?: string; matchId?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,8 +29,8 @@ export function MatchParserInput() {
         throw new Error(data.error || "Failed to decode match share-code.");
       }
       setResult(data);
-    } catch (err: any) {
-      setError(err.message || "Network sync error occurred.");
+    } catch (err: unknown) {
+      setError((err instanceof Error && err.message) || "Network sync error occurred.");
     } finally {
       setLoading(false);
     }

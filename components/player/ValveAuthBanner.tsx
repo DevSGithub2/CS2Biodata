@@ -1,18 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { CheckCircle2, RefreshCw, Key, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Radio } from "lucide-react";
+import { RefreshCw, Key, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Radio } from "lucide-react";
 
 interface ValveTelemetrySyncProps {
   steamId?: string;
   currentProfileSteamId?: string;
-  isOwner?: boolean;
-  [key: string]: any;
 }
 
 export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
   const steamId = props.steamId || props.currentProfileSteamId || "";
-  const isOwner = props.isOwner ?? true;
   const [authCode, setAuthCode] = useState("");
   const [shareCode, setShareCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,8 +59,9 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
         lastChecked: new Date().toISOString()
       });
       setExpanded(false);
-    } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Failed to connect Valve telemetry" });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "";
+      setFeedback({ type: "error", message: message || "Failed to connect Valve telemetry" });
     } finally {
       setIsSubmitting(false);
     }
