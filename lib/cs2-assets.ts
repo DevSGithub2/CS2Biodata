@@ -33,15 +33,18 @@ export function getRankBadgePath(rankId: number | null | undefined): string | nu
   return `/ranks/skillgroup${id}.svg`;
 }
 
+// textHex is a slightly lighter shade used only for text, so the rating number
+// reaches WCAG AA contrast (4.5:1) on its tinted badge; colorHex stays the official
+// CS2 colour for bars, borders and icons.
 export function getPremierTier(rating: number | null | undefined) {
   const r = Number(rating || 0);
-  if (r >= 30000) return { name: "Gold", hex: "#f0d046", colorHex: "#f0d046", bg: "rgba(240,208,70,0.12)", border: "rgba(240,208,70,0.4)", badgePath: "/ranks/premier/medal.svg" };
-  if (r >= 25000) return { name: "Red", hex: "#eb4b4b", colorHex: "#eb4b4b", bg: "rgba(235,75,75,0.12)", border: "rgba(235,75,75,0.4)", badgePath: "/ranks/premier/medal.svg" };
-  if (r >= 20000) return { name: "Pink", hex: "#d32ce6", colorHex: "#d32ce6", bg: "rgba(211,44,230,0.12)", border: "rgba(211,44,230,0.4)", badgePath: "/ranks/premier/medal.svg" };
-  if (r >= 15000) return { name: "Purple", hex: "#8847ff", colorHex: "#8847ff", bg: "rgba(136,71,255,0.12)", border: "rgba(136,71,255,0.4)", badgePath: "/ranks/premier/medal.svg" };
-  if (r >= 10000) return { name: "Blue", hex: "#4b69ff", colorHex: "#4b69ff", bg: "rgba(75,105,255,0.12)", border: "rgba(75,105,255,0.4)", badgePath: "/ranks/premier/medal.svg" };
-  if (r >= 5000) return { name: "Light Blue", hex: "#5e98d9", colorHex: "#5e98d9", bg: "rgba(94,152,217,0.12)", border: "rgba(94,152,217,0.4)", badgePath: "/ranks/premier/medal.svg" };
-  return { name: "Grey", hex: "#b0c3d9", colorHex: "#b0c3d9", bg: "rgba(176,195,217,0.12)", border: "rgba(176,195,217,0.4)", badgePath: "/ranks/premier/medal.svg" };
+  if (r >= 30000) return { name: "Gold", hex: "#f0d046", colorHex: "#f0d046", textHex: "#f0d046", bg: "rgba(240,208,70,0.12)", border: "rgba(240,208,70,0.4)", badgePath: "/ranks/premier/medal.svg" };
+  if (r >= 25000) return { name: "Red", hex: "#eb4b4b", colorHex: "#eb4b4b", textHex: "#eb4b4b", bg: "rgba(235,75,75,0.12)", border: "rgba(235,75,75,0.4)", badgePath: "/ranks/premier/medal.svg" };
+  if (r >= 20000) return { name: "Pink", hex: "#d32ce6", colorHex: "#d32ce6", textHex: "#d639e8", bg: "rgba(211,44,230,0.12)", border: "rgba(211,44,230,0.4)", badgePath: "/ranks/premier/medal.svg" };
+  if (r >= 15000) return { name: "Purple", hex: "#8847ff", colorHex: "#8847ff", textHex: "#9961ff", bg: "rgba(136,71,255,0.12)", border: "rgba(136,71,255,0.4)", badgePath: "/ranks/premier/medal.svg" };
+  if (r >= 10000) return { name: "Blue", hex: "#4b69ff", colorHex: "#4b69ff", textHex: "#5d78ff", bg: "rgba(75,105,255,0.12)", border: "rgba(75,105,255,0.4)", badgePath: "/ranks/premier/medal.svg" };
+  if (r >= 5000) return { name: "Light Blue", hex: "#5e98d9", colorHex: "#5e98d9", textHex: "#5e98d9", bg: "rgba(94,152,217,0.12)", border: "rgba(94,152,217,0.4)", badgePath: "/ranks/premier/medal.svg" };
+  return { name: "Grey", hex: "#b0c3d9", colorHex: "#b0c3d9", textHex: "#b0c3d9", bg: "rgba(176,195,217,0.12)", border: "rgba(176,195,217,0.4)", badgePath: "/ranks/premier/medal.svg" };
 }
 
 export function getFaceitLevelFromElo(elo: number | null | undefined): number {

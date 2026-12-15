@@ -30,7 +30,7 @@ export function SearchBar() {
     <div className="w-full max-w-2xl flex flex-col items-center mt-8">
       {/* Precision Search Console */}
       <form onSubmit={handleAudit} className="w-full">
-        <div className="relative group flex items-stretch bg-[#05080c] border-2 border-cyan-500/60 shadow-[0_0_25px_rgba(0,255,204,0.18)] focus-within:border-cyan-400 focus-within:shadow-[0_0_35px_rgba(0,255,204,0.35)] transition-all">
+        <div className="relative group flex items-stretch bg-[#05080c] border-2 border-cyan-500/60 shadow-[0_0_25px_rgba(0,255,204,0.18)] focus-within:border-cyan-400 focus-within:shadow-[0_0_35px_rgba(0,255,204,0.35)] focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-cyan-300 transition-all">
           <div className="pl-4 flex items-center justify-center text-cyan-400">
             <Search className="w-4 h-4 opacity-70 group-focus-within:opacity-100 transition-opacity" />
           </div>
