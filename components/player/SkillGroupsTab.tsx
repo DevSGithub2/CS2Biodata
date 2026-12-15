@@ -255,9 +255,11 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-xl bg-black/60 border border-white/[0.08] flex items-center justify-center shrink-0 p-1">
               {hasFaceit && faceitBadge ? (
-                <img
+                <Image
                   src={faceitBadge.badgePath}
                   alt={`FACEIT Level ${faceitLvl}`}
+                  width={36}
+                  height={36}
                   className="w-9 h-9 object-contain drop-shadow-[0_2px_10px_rgba(255,85,0,0.35)]"
                 />
               ) : (
@@ -411,9 +413,11 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
               <div className="w-14 text-center">
                 {getRankBadgePath(wingman.rankId) ? (
     <div className="flex items-center justify-center w-16 h-7">
-      <img
+      <Image
         src={getRankBadgePath(wingman.rankId)!}
         alt="Wingman Current"
+        width={64}
+        height={24}
         className="h-6 w-auto object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
       />
     </div>
@@ -426,9 +430,11 @@ export function SkillGroupsTab({ data }: SkillGroupsTabProps) {
               <div className="w-14 text-center">
                 {getRankBadgePath(wingman.bestRankId) ? (
     <div className="flex items-center justify-center w-16 h-7">
-      <img
+      <Image
         src={getRankBadgePath(wingman.bestRankId)!}
         alt="Wingman Best"
+        width={64}
+        height={24}
         className="h-6 w-auto object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
       />
     </div>

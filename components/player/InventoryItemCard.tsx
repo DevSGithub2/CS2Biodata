@@ -1,5 +1,7 @@
 // One tile in the Inventory tab grid.
+import Image from "next/image";
 import { Tag } from "lucide-react";
+import { steamItemImageLoader } from "@/lib/steamImageLoader";
 import type { InventoryItem } from "@/types/player";
 import { getRarityStyle, isStatTrak } from "@/components/player/inventoryStyles";
 
@@ -46,11 +48,13 @@ export function InventoryItemCard({ item, isSelected, onSelect }: InventoryItemC
           style={{ background: `radial-gradient(circle, ${rarity.bgGlow} 0%, transparent 70%)` }}
         />
         {item.icon ? (
-          <img
+          <Image
+            loader={steamItemImageLoader}
             src={item.icon}
             alt={item.name}
-            className="max-h-[85%] max-w-[85%] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)] group-hover:scale-110 transition-transform duration-200"
-            loading="lazy"
+            width={128}
+            height={96}
+            className="max-h-[85%] max-w-[85%] w-auto h-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)] group-hover:scale-110 transition-transform duration-200"
           />
         ) : (
           <span className="text-[9px] text-gray-500">No Asset</span>

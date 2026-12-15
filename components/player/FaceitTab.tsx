@@ -4,7 +4,9 @@ import { FaceitSkillBadge } from "@/components/ui/FaceitSkillBadge";
 import React, { useMemo, useEffect, useState } from "react";
 import { getFaceitLevelFromElo, getMapThumbnail } from "@/lib/cs2-assets";
 import type { FaceitTabMatch, PlayerFaceitData, PlayerPageData } from "@/types/player";
+import Image from "next/image";
 import { ExternalLink, Flame } from "lucide-react";
+import { FallbackImage } from "@/components/ui/FallbackImage";
 
 interface FaceitTabProps {
   data?: PlayerPageData;
@@ -74,7 +76,15 @@ export function FaceitTab({ data }: FaceitTabProps) {
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-center gap-4">
             <div className="relative">
-              <img src={avatar} alt={nickname} className="h-16 w-16 rounded-xl object-cover border-2 border-white/10 shadow-lg" />
+              {/* FACEIT avatars come from FACEIT's CDN in one small size; shown as-is.
+                  Without one, show the first letter instead of a broken image. */}
+              {avatar ? (
+                <Image unoptimized src={avatar} alt={nickname} width={64} height={64} className="h-16 w-16 rounded-xl object-cover border-2 border-white/10 shadow-lg" />
+              ) : (
+                <div aria-hidden="true" className="h-16 w-16 rounded-xl border-2 border-white/10 shadow-lg bg-[#1e2025] flex items-center justify-center text-2xl font-black text-zinc-400">
+                  {(nickname || "?")[0].toUpperCase()}
+                </div>
+              )}
               <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#1e2025] border border-white/15">
                 <FaceitSkillBadge level={resolvedLevel} size={22} />
               </div>
@@ -346,7 +356,7 @@ export function FaceitTab({ data }: FaceitTabProps) {
 
                   {/* Map Emblem & Faceit Room Link */}
                   <div className="col-span-1 flex items-center justify-end gap-2">
-                    <img src={mapThumb} alt={m.map || "Map"} className="h-4 w-4 rounded-sm object-cover shrink-0" onError={(e) => { e.currentTarget.src = "/maps/de_dust2.png"; }} />
+                    <FallbackImage src={mapThumb} fallbackSrc="/maps/de_dust2.png" alt={m.map || "Map"} width={16} height={16} className="h-4 w-4 rounded-sm object-cover shrink-0" />
                     <a
                       href={roomUrl}
                       target="_blank"

@@ -2,7 +2,9 @@
 
 import React, { useState, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import Image from "next/image";
 import { X, ExternalLink, RotateCcw, Compass, Box } from "lucide-react";
+import { steamItemImageLoader } from "@/lib/steamImageLoader";
 import type { InventoryItem } from "@/types/player";
 
 // Inventory items from /api/inventory, plus Steam/CSFloat field names other sources use.
@@ -210,22 +212,32 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
               {/* Exact Weapon Asset from Inventory */}
               {itemIcon ? (
                 <div className="relative flex items-center justify-center" style={{ transformStyle: "preserve-3d" }}>
-                  {/* Layered extrusion passes for realistic 3D depth */}
-                  <img
+                  {/* Layered extrusion passes for realistic 3D depth. All four use the same loader and
+                      size, so the browser downloads the picture only once. */}
+                  <Image
+                    loader={steamItemImageLoader}
+                    width={540}
+                    height={405}
                     src={itemIcon}
                     alt=""
                     aria-hidden="true"
                     className="absolute max-w-[540px] max-h-[400px] object-contain opacity-40 blur-[1px] pointer-events-none select-none brightness-50"
                     style={{ transform: "translateZ(-8px)" }}
                   />
-                  <img
+                  <Image
+                    loader={steamItemImageLoader}
+                    width={540}
+                    height={405}
                     src={itemIcon}
                     alt=""
                     aria-hidden="true"
                     className="absolute max-w-[540px] max-h-[400px] object-contain opacity-60 pointer-events-none select-none brightness-75"
                     style={{ transform: "translateZ(-4px)" }}
                   />
-                  <img
+                  <Image
+                    loader={steamItemImageLoader}
+                    width={540}
+                    height={405}
                     src={itemIcon}
                     alt={itemName}
                     className="max-w-[540px] max-h-[400px] object-contain pointer-events-none select-none transition-all duration-300"
@@ -234,7 +246,10 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
                       filter: "drop-shadow(0 20px 30px rgba(0,0,0,0.9)) drop-shadow(0 0 25px rgba(6,182,212,0.25)) contrast(1.1) brightness(1.05)",
                     }}
                   />
-                  <img
+                  <Image
+                    loader={steamItemImageLoader}
+                    width={540}
+                    height={405}
                     src={itemIcon}
                     alt=""
                     aria-hidden="true"

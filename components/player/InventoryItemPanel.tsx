@@ -1,5 +1,7 @@
 // Right-hand panel of the Inventory tab: big preview and details of the selected item.
+import Image from "next/image";
 import { ExternalLink, Eye, Tag } from "lucide-react";
+import { steamItemImageLoader } from "@/lib/steamImageLoader";
 import type { InventoryItem } from "@/types/player";
 import { getRarityStyle, isStatTrak } from "@/components/player/inventoryStyles";
 
@@ -46,10 +48,13 @@ export function InventoryItemPanel({ item, onOpen3D }: InventoryItemPanelProps) 
         style={{ background: `radial-gradient(circle, ${rarity.bgGlow} 0%, #05080e 100%)` }}
       >
         {item.icon ? (
-          <img
+          <Image
+            loader={steamItemImageLoader}
             src={item.icon}
             alt={item.name}
-            className="max-h-[92%] max-w-[92%] object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.95)] scale-110"
+            width={320}
+            height={240}
+            className="max-h-[92%] max-w-[92%] w-auto h-auto object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.95)] scale-110"
           />
         ) : (
           <span className="text-xs text-gray-500">Asset Missing</span>

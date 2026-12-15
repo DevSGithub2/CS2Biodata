@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Image from "next/image";
 import { Check, Copy, Globe } from "lucide-react";
 import { getSteamLevelStyle } from "@/lib/utils/steamLevel";
 
@@ -181,9 +182,13 @@ export function SteamTelemetryCard({
               </>
             ) : (
               <>
-                <img
+                {/* flagcdn already serves this exact 20x15 size, so there is nothing to optimize. */}
+                <Image
+                  unoptimized
                   src={`https://flagcdn.com/20x15/${country!.toLowerCase()}.png`}
                   alt={country!}
+                  width={20}
+                  height={15}
                   className="w-4 h-3 rounded-[2px] object-cover shrink-0"
                 />
                 <span className="text-xs font-bold text-white font-mono uppercase">{country}</span>

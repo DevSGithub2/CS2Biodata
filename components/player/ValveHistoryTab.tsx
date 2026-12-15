@@ -4,6 +4,7 @@
 // one card per match with map, result, score, K/D/A, HS%, MVPs and a copyable share code.
 import { useEffect, useState } from "react";
 import { Crosshair, Loader2 } from "lucide-react";
+import { FallbackImage } from "@/components/ui/FallbackImage";
 import type { ValveMatchSummary } from "@/types/player";
 
 // Older records store the player's stats on players[0] instead of on the match itself,
@@ -55,14 +56,14 @@ function MatchCard({ match, copiedCode, onCopy }: { match: ValveMatchSummary; co
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-[240px]">
           <div className="relative w-16 h-12 rounded-lg overflow-hidden border border-white/10 shrink-0 bg-black/60">
-            <img
+            {/* Some maps only exist under their full name (e.g. de_train.png). */}
+            <FallbackImage
               src={mapImg}
+              fallbackSrc={`/maps/de_${s.mapKey}.png`}
               alt={s.rawMap}
+              width={64}
+              height={48}
               className="w-full h-full object-cover"
-              onError={(e) => {
-                // Some maps only exist under their full name (e.g. de_train.png).
-                (e.target as HTMLImageElement).src = `/maps/de_${s.mapKey}.png`;
-              }}
             />
             <div className={`absolute inset-0 border-l-4 ${s.isWin ? "border-emerald-500" : "border-rose-500"}`} />
           </div>

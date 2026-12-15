@@ -4,7 +4,9 @@
 // filterable by All / Banned / Clean. Clicking a friend opens their own player page.
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { ExternalLink, Loader2 } from "lucide-react";
+import { steamAvatarLoader } from "@/lib/steamImageLoader";
 import type { SteamFriend } from "@/types/player";
 
 type FriendFilter = "all" | "banned" | "clean";
@@ -53,7 +55,14 @@ function FriendRow({ friend }: { friend: SteamFriend }) {
           }`}
         >
           {friend.avatar ? (
-            <img src={friend.avatar} alt={friend.personaname || "User"} className="w-full h-full object-cover" loading="lazy" />
+            <Image
+              loader={steamAvatarLoader}
+              src={friend.avatar}
+              alt={friend.personaname || "User"}
+              width={40}
+              height={40}
+              className="w-full h-full object-cover"
+            />
           ) : (
             (friend.personaname || "?")[0]
           )}
