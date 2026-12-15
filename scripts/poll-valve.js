@@ -89,7 +89,7 @@ async function pollOnce() {
               matchesFound++;
               continue;
             }
-          } catch (e) {}
+          } catch {}
         }
         break;
       }

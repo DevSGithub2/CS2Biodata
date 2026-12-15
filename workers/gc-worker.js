@@ -24,7 +24,8 @@ client.on("error", (err) => {
   console.error("[GC Worker] Steam error:", err.message);
 });
 
-client.on("steamGuard", (domain, callback) => {
+client.on("steamGuard", (domain, _callback) => {
+  // The bot can't type a Steam Guard code, so it only logs the request; _callback stays unused.
   console.log("[GC Worker] Steam Guard code required for domain:", domain);
 });
 
