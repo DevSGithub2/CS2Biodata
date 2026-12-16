@@ -4,6 +4,9 @@ import React, { useState, useEffect } from "react";
 import { RefreshCw, Key, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Radio } from "lucide-react";
 import { fetchApi } from "@/lib/fetchApi";
 
+// Answer of GET /api/valve/tokens.
+type ValveTokenStatus = { connected: boolean; lastKnownMatchCode?: string | null; lastCheckedAt?: string | null };
+
 interface ValveTelemetrySyncProps {
   steamId?: string;
   currentProfileSteamId?: string;
@@ -20,16 +23,15 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
 
   useEffect(() => {
     if (!steamId) return;
-    fetch(`/api/valve/tokens?steamId=${steamId}`)
-      .then(res => res.json())
-      .then(data => {
-        if (data && data.hasToken) {
-          setTokenStatus({
-            connected: true,
-            lastCode: data.lastKnownMatchCode,
-            lastChecked: data.lastCheckedAt
-          });
-        }
+    // Only the signed-in owner of this profile ever gets connected: true (see the route).
+    fetchApi<ValveTokenStatus>(`/api/valve/tokens?steamId=${steamId}`)
+      .then((status) => {
+        if (!status.connected) return;
+        setTokenStatus({
+          connected: true,
+          lastCode: status.lastKnownMatchCode ?? undefined,
+          lastChecked: status.lastCheckedAt ?? undefined,
+        });
       })
       .catch(() => {});
   }, [steamId]);

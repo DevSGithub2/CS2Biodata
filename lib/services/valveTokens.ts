@@ -12,6 +12,8 @@ export type ValveTokenDoc = {
   authCode?: string; // legacy plain text, removed as soon as it is re-saved encrypted
   authCodeEncrypted?: EncryptedAuthCode;
   lastKnownMatchCode?: string | null;
+  lastCrawledAt?: Date;
+  updatedAt?: Date;
 };
 
 // MongoDB filter for "has a saved auth code" in either format.
