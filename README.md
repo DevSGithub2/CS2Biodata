@@ -15,6 +15,7 @@ A free Counter-Strike 2 player lookup. Paste a SteamID64, vanity name or Steam p
 - **Ban check**: VAC and game bans for the player, plus a ban check for each person on their friends list.
 - **Premier rating and skill groups** from Valve's Game Coordinator, read by a background Steam bot.
 - **FACEIT**: level, Elo, lifetime stats and recent matches.
+- **Compare two players** side by side (Premier, FACEIT, K/D, win rate, hours, recent form), with the better value marked in each row and a shareable `/compare?a=…&b=…` link.
 - **Inventory**: CS2 items with rarity filters, Steam Community Market price estimates and an item inspect view.
 - **Sign in with Steam** (OpenID). Signed-in users can sync their official match history.
 - **Clear states**: loading, "player not found", "Steam is down" (with retry) and a private-profile notice.
@@ -86,35 +87,48 @@ Every environment variable is listed in [`.env.example`](.env.example), grouped 
 ## Project structure
 
 ```
-app/                 Pages and API routes (Next.js App Router)
-  page.tsx           Home page with the search bar
-  player/[id]/       Player profile page and its SEO metadata
+app/                   Pages and API routes (Next.js App Router)
+  page.tsx             Home page with the search bar
+  player/[id]/         Player profile page and its SEO metadata
+  compare/             Side-by-side compare page (/compare?a=…&b=…) and its loading screen
+  admin/users/         Owner-only user list (checked against the admin SteamID)
   about/ privacy/ terms/
-  api/               Thin route handlers; the real work lives in lib/services
-    player/audit/    Main player lookup (Steam + FACEIT + inventory + friends)
-    gc/player-rank/  Premier rating saved by the GC worker
-    auth/            Steam sign-in, session and sign-out
-    faceit/ friends/ inventory/ valve/ ...
-components/          React components, grouped by feature
-  home/              Navbar, Footer, search bar, home page widgets
-  player/            Player page: header, tabs, FACEIT tab, inspect modal, loading/error states
-  ui/                Shared building blocks (logo, background grid, text-page layout)
-lib/                 Logic shared by pages and API routes
-  services/          Calls to Steam, FACEIT and Valve, plus database operations
-  env.ts             The one place environment variables are read
-  mongodb.ts         Shared MongoDB connection
-  schemas.ts         zod validation schemas
-  apiResponse.ts     Standard API response helpers ({ success, data | error })
-types/               Shared TypeScript types
-workers/             Heroku background worker that talks to Valve's Game Coordinator
-scripts/             Maintenance scripts: database index setup and a match-history poller
-public/              Static files: map images, rank and FACEIT badges, icons
-docs/screenshots/    Images used in this README
+  sitemap.ts robots.ts SEO files; opengraph-image.tsx draws the share image
+  api/                 Thin route handlers; the real work lives in lib/services
+    player/audit/      Main player lookup (Steam + FACEIT + inventory + friends)
+    compare/           Two players' stats plus who wins each row
+    gc/player-rank/    Premier rating saved by the GC worker
+    auth/              Steam sign-in (verified with Steam), session and sign-out
+    valve/             Match-history sync and the owner-only sync status
+    cron/              Scheduled match sync (needs CRON_SECRET)
+    faceit/ friends/ inventory/ ...
+components/            React components, grouped by feature
+  home/                Navbar, Footer, search bar, home page widgets
+  player/              Player page: header, one file per tab, inspect modal, loading/error states
+  compare/             Compare form, player cards, stat table and messages
+  ui/                  Shared building blocks (logo, background grid, Steam avatar, fallback image)
+lib/                   Logic shared by pages and API routes
+  services/            Calls to Steam, FACEIT and Valve, plus database operations
+  env.ts               The one place environment variables are read
+  mongodb.ts           Shared MongoDB connection (retries after a failed connect)
+  schemas.ts           zod validation schemas for every API input
+  apiResponse.ts       Standard API responses ({ success, data | error }) and the safe error handler
+  fetchApi.ts          Browser helper that reads those responses
+  session.ts           HMAC-signed login cookie
+  rateLimit.ts         Per-IP rate limits (MongoDB, with an in-memory fallback)
+  compareStats.ts      Pure "who is better" logic for the compare table
+types/                 Shared TypeScript types
+workers/               Heroku background worker that talks to Valve's Game Coordinator
+scripts/               Env check, database index setup and a match-history poller
+public/                Static files: map images, rank and FACEIT badges, icons
+docs/screenshots/      Images used in this README
+middleware.ts          Redirects cs2biotdata.me to www.cs2biotdata.me
+instrumentation.ts     Loads Sentry error monitoring on the server
+Procfile               Tells Heroku to run the web dyno and the worker dyno
 ```
 
 ## Roadmap
 
-- Compare two players side by side (shareable `/compare?a=…&b=…` links).
 - Unit tests for SteamID parsing, share-code decoding and input validation.
 
 ## Disclaimer
