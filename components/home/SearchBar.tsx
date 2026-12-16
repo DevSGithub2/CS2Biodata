@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, ChevronRight } from "lucide-react";
+import { Search, ChevronRight, ArrowRightLeft } from "lucide-react";
 
 // Example profile shown under the search box so visitors can try the site in one click.
 const EXAMPLE_PROFILES = [
@@ -73,6 +74,15 @@ export function SearchBar() {
           </button>
         ))}
       </div>
+
+      {/* Also shown on phones, where the Navbar hides its links. */}
+      <Link
+        href="/compare"
+        className="mt-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:text-cyan-200 underline-offset-4 hover:underline transition-colors"
+      >
+        <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />
+        Compare two players
+      </Link>
     </div>
   );
 }
