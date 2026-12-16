@@ -1,8 +1,9 @@
 // GET /api/inventory?steamId64=<SteamID64>
-// The player's CS2 inventory from Steam Community, sorted by rarity: { items: [...] }.
+// The player's CS2 inventory from Steam Community, sorted by rarity: { success: true, data: { items } }.
 // Private inventories return an empty list. 400 for an invalid SteamID.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 import type { SteamInventoryDescription, SteamInventoryPage, SteamInventoryTag } from "@/types/steam-api";
 
@@ -162,9 +163,9 @@ export async function GET(req: NextRequest) {
 
     items.sort((a, b) => b.rarityScore - a.rarityScore);
 
-    return NextResponse.json({ items });
+    return successResponse({ items });
   } catch (err: unknown) {
     console.error("[Inventory Error]", err);
-    return NextResponse.json({ items: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 }

@@ -1,8 +1,9 @@
 // GET /api/valve-history?steamId64=<SteamID64>
-// Official Valve matches saved for a player plus pending share codes: { success, matches }.
+// Official Valve matches saved for a player plus pending share codes: { success: true, data: { matches } }.
 // 400 for an invalid SteamID.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { getMongoClient } from "@/lib/mongodb";
 import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 import type { ValveMatchSummary } from "@/types/player";
@@ -77,12 +78,9 @@ export async function GET(req: NextRequest) {
       });
     });
 
-    return NextResponse.json({
-      success: true,
-      matches: formattedMatches,
-    });
+    return successResponse({ matches: formattedMatches });
   } catch (err: unknown) {
     console.error("[valve-history Error]", err);
-    return NextResponse.json({ matches: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 }

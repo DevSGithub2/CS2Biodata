@@ -16,6 +16,7 @@ import {
   PrivateProfileNotice,
 } from "@/components/player/PlayerPageStates";
 import type { PlayerPageData } from "@/types/player";
+import { fetchApi } from "@/lib/fetchApi";
 
 type LoadError = { kind: "not_found" } | { kind: "failed"; message: string };
 
@@ -79,10 +80,9 @@ export default function PlayerDossierPage() {
       if (!loaded.data) return;
 
       const steamId64 = loaded.data.steam?.steamId64 || loaded.data.steamId64 || id;
-      fetch(`/api/gc/player-rank?steamId64=${encodeURIComponent(steamId64)}`)
-        .then((r) => r.json())
+      fetchApi<Partial<PlayerPageData>>(`/api/gc/player-rank?steamId64=${encodeURIComponent(steamId64)}`)
         .then((ranks) => {
-          if (cancelled || !ranks || ranks.error) return;
+          if (cancelled) return;
           setResult((prev) => (prev && prev.key === requestKey && prev.data ? { ...prev, data: { ...prev.data, ...ranks } } : prev));
         })
         .catch(() => {});

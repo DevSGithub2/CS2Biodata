@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Search, Sparkles } from "lucide-react";
 import type { InventoryItem } from "@/types/player";
+import { fetchApi } from "@/lib/fetchApi";
 import { buildInventoryCategories, filterInventory } from "@/components/player/inventoryStyles";
 import { InventoryItemCard } from "@/components/player/InventoryItemCard";
 import { InventoryItemPanel } from "@/components/player/InventoryItemPanel";
@@ -39,10 +40,8 @@ export function InventoryTab({ steamId64 }: { steamId64: string }) {
 
   useEffect(() => {
     if (!steamId64) return;
-    fetch(`/api/inventory?steamId64=${steamId64}`)
-      .then((res) => res.json())
-      .then((res) => {
-        const list: InventoryItem[] = Array.isArray(res.items) ? res.items : Array.isArray(res) ? res : [];
+    fetchApi<{ items: InventoryItem[] }>(`/api/inventory?steamId64=${steamId64}`)
+      .then(({ items: list }) => {
         setInventory(list);
         // Show the most valuable item (the API sorts by rarity) in the panel straight away.
         if (list.length > 0) setSelectedItem((current) => current ?? list[0]);

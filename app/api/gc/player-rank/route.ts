@@ -1,9 +1,10 @@
 // GET /api/gc/player-rank?steamId64=<SteamID64 | vanity name | profile URL>
 // Premier rating, map ranks and Wingman rank that the GC worker saved for a player.
-// Always answers 200: a player who never synced (or any failure) gets an "uncalibrated" record,
+// Always answers 200 { success: true, data }: a player who never synced (or any failure) gets an "uncalibrated" record,
 // which is what the player page shows in that case.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse } from "@/lib/apiResponse";
 import { getMongoClient } from "@/lib/mongodb";
 import { resolveToSteamId64 } from "@/lib/services/steam";
 import { PlayerLookupQuerySchema, SteamIdSchema } from "@/lib/schemas";
@@ -11,7 +12,7 @@ import type { PlayerRankRecord, StoredDossier } from "@/types/gc";
 
 // The "no data" answer the player page expects for a player the GC bot never saw.
 function uncalibratedRank(steamId64: string) {
-  return NextResponse.json({
+  return successResponse({
     steamId64,
     premier: { activeSeason: { rating: 0, wins: 0 }, seasons: [] },
     mapRanks: [],
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
     // 4. If ID has never synced with GC bot, return clean uncalibrated state
     if (!record) return uncalibratedRank(targetSteamId64);
 
-    return NextResponse.json(record);
+    return successResponse(record);
   } catch (err: unknown) {
     console.error("[GC Player Rank Error]:", err);
     return uncalibratedRank(query);

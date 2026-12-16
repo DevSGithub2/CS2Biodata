@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Activity, Award, Briefcase, Gamepad2, Trophy, Users, type LucideIcon } from "lucide-react";
 import type { PlayerPageData } from "@/types/player";
+import { fetchApi } from "@/lib/fetchApi";
 import { FaceitTab } from "@/components/player/FaceitTab";
 import { SkillGroupsTab } from "@/components/player/SkillGroupsTab";
 import { OverviewTab } from "@/components/player/OverviewTab";
@@ -30,7 +31,7 @@ const KEEP_ALIVE_TABS: TabKey[] = ["overview", "inventory", "valve", "friends"];
 export function DossierTabs({ data }: { data: PlayerPageData }) {
   const [activeTab, setActiveTab] = useState<TabKey>("inventory");
   const [visitedTabs, setVisitedTabs] = useState<Set<TabKey>>(() => new Set<TabKey>(["inventory", "overview"]));
-  const [mapRanks, setMapRanks] = useState<Record<string, unknown> | null>(null);
+  const [mapRanks, setMapRanks] = useState<Partial<PlayerPageData> | null>(null);
 
   const steamId64 = data?.steam?.steamId64 || data?.steamId64 || "";
 
@@ -42,9 +43,8 @@ export function DossierTabs({ data }: { data: PlayerPageData }) {
   // Skill Groups is unmounted when hidden, so its rank data is kept here to avoid refetching.
   useEffect(() => {
     if (!steamId64 || activeTab !== "ranks" || mapRanks) return;
-    fetch(`/api/gc/player-rank?steamId64=${steamId64}`)
-      .then((res) => res.json())
-      .then((res) => setMapRanks(res))
+    fetchApi<Partial<PlayerPageData>>(`/api/gc/player-rank?steamId64=${steamId64}`)
+      .then((ranks) => setMapRanks(ranks))
       .catch(() => {});
   }, [activeTab, steamId64, mapRanks]);
 

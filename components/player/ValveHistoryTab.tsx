@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Crosshair, Loader2 } from "lucide-react";
 import { FallbackImage } from "@/components/ui/FallbackImage";
 import type { ValveMatchSummary } from "@/types/player";
+import { fetchApi } from "@/lib/fetchApi";
 
 // Older records store the player's stats on players[0] instead of on the match itself,
 // so every number falls back to that.
@@ -124,11 +125,8 @@ export function ValveHistoryTab({ steamId64 }: { steamId64: string }) {
 
   useEffect(() => {
     if (!steamId64) return;
-    fetch(`/api/valve-history?steamId64=${steamId64}`)
-      .then((res) => res.json())
-      .then((res) => {
-        setMatches(Array.isArray(res.matches) ? res.matches : Array.isArray(res) ? res : []);
-      })
+    fetchApi<{ matches: ValveMatchSummary[] }>(`/api/valve-history?steamId64=${steamId64}`)
+      .then((result) => setMatches(result.matches))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [steamId64]);

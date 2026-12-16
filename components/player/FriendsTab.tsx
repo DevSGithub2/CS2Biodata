@@ -8,6 +8,7 @@ import Image from "next/image";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { steamAvatarLoader } from "@/lib/steamImageLoader";
 import type { SteamFriend } from "@/types/player";
+import { fetchApi } from "@/lib/fetchApi";
 
 type FriendFilter = "all" | "banned" | "clean";
 
@@ -114,11 +115,9 @@ export function FriendsTab({ steamId64 }: { steamId64: string }) {
 
   useEffect(() => {
     if (!steamId64) return;
-    fetch(`/api/friends?steamId64=${steamId64}`)
-      .then((res) => res.json())
-      .then((res) => {
-        setFriends(Array.isArray(res.friends) ? res.friends : Array.isArray(res) ? res : []);
-      })
+    fetchApi<{ friends: SteamFriend[] }>(`/api/friends?steamId64=${steamId64}`)
+      .then((result) => setFriends(result.friends))
+      // On failure the tab shows its empty state, as before.
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [steamId64]);

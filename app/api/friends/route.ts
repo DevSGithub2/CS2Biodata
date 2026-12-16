@@ -1,8 +1,9 @@
 // GET /api/friends?steamId64=<SteamID64>
 // The player's Steam friends (up to the Steam API limits) with VAC/game ban status for each,
-// banned friends first: { friends: [...] }. 400 for an invalid SteamID.
+// banned friends first: { success: true, data: { friends, isPrivate } }. 400 for an invalid SteamID.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { optionalEnv } from "@/lib/env";
 import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 import type { PlayerSummary } from "@/types/cs2";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   const STEAM_API_KEY = optionalEnv("STEAM_API_KEY");
   if (!STEAM_API_KEY) {
     console.error("[Friends] STEAM_API_KEY is not configured");
-    return NextResponse.json({ friends: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 
   try {
@@ -38,14 +39,15 @@ export async function GET(req: NextRequest) {
     );
 
     if (!friendListRes.ok) {
-      return NextResponse.json({ friends: [], error: "Friends list is private or unavailable." });
+      // Steam refuses the list when it is private: not an error, just nothing to show.
+      return successResponse({ friends: [], isPrivate: true });
     }
 
     const friendListData = await friendListRes.json();
     const friendsRaw: SteamFriendListEntry[] = friendListData?.friendslist?.friends || [];
 
     if (friendsRaw.length === 0) {
-      return NextResponse.json({ friends: [] });
+      return successResponse({ friends: [], isPrivate: false });
     }
 
     const boundedFriends = friendsRaw.slice(0, 5000);
@@ -122,9 +124,9 @@ export async function GET(req: NextRequest) {
 
     enrichedFriends.sort((a, b) => (b.isBanned ? 1 : 0) - (a.isBanned ? 1 : 0));
 
-    return NextResponse.json({ friends: enrichedFriends });
+    return successResponse({ friends: enrichedFriends, isPrivate: false });
   } catch (err: unknown) {
     console.error("[Friends Error]", err);
-    return NextResponse.json({ friends: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 }

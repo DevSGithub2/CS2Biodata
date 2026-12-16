@@ -1,7 +1,8 @@
 // GET /api/matches?steamId=<SteamID64>
-// Matches queued through /api/matches/sync that include this player: { matches: [...] }.
+// Matches queued through /api/matches/sync that include this player: { success: true, data: { matches } }.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { getMongoClient } from "@/lib/mongodb";
 import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 
@@ -25,13 +26,9 @@ export async function GET(req: NextRequest) {
       .sort({ updatedAt: -1, _id: -1 })
       .toArray();
 
-    return NextResponse.json({ matches });
+    return successResponse({ matches });
   } catch (err: unknown) {
     console.error("[Matches GET Error]", err);
-    // Keep `matches: []` so callers that only read the list still get an array.
-    return NextResponse.json(
-      { matches: [], success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } },
-      { status: 500 }
-    );
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 }
