@@ -3,9 +3,9 @@
 // 400 for an invalid SteamID.
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
+import { successResponse, handleApiError } from "@/lib/apiResponse";
 import { getMongoClient } from "@/lib/mongodb";
-import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { readSteamIdParam } from "@/lib/apiInput";
 import type { ValveMatchSummary } from "@/types/player";
 
 export async function GET(req: NextRequest) {
@@ -80,7 +80,6 @@ export async function GET(req: NextRequest) {
 
     return successResponse({ matches: formattedMatches });
   } catch (err: unknown) {
-    console.error("[valve-history Error]", err);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "valve-history Error");
   }
 }

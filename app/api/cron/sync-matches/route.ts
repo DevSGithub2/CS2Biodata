@@ -8,8 +8,7 @@ import { NextRequest } from "next/server";
 import { getMongoClient } from "@/lib/mongodb";
 import { ingestMatchAndPropagatePlayers } from "@/lib/services/ingest-match";
 import { optionalEnv } from "@/lib/env";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
-import { GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { successResponse, errorResponse, handleApiError, GENERIC_SERVER_ERROR } from "@/lib/apiResponse";
 import { HAS_AUTH_CODE_FILTER, readAuthCode, type ValveTokenDoc } from "@/lib/services/valveTokens";
 
 export const dynamic = "force-dynamic";
@@ -129,7 +128,6 @@ export async function GET(req: NextRequest) {
       details: results,
     });
   } catch (error: unknown) {
-    console.error("[Cron Sync Error]", error);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(error, "Cron Sync Error");
   }
 }

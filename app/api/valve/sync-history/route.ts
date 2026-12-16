@@ -5,7 +5,7 @@
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse, handleApiError } from "@/lib/apiResponse";
 import { ValveHistorySyncSchema } from "@/lib/schemas";
 import { readSteamIdParam } from "@/lib/apiInput";
 import { getMongoClient } from "@/lib/mongodb";
@@ -106,8 +106,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: unknown) {
     Sentry.captureException(error);
-    console.error("[Sync History Error]", error);
-    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(error, "Sync History Error");
   }
 }
 
@@ -131,7 +130,6 @@ export async function GET(req: NextRequest) {
 
     return successResponse({ matches });
   } catch (error: unknown) {
-    console.error("[Sync History GET Error]", error);
-    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(error, "Sync History GET Error");
   }
 }

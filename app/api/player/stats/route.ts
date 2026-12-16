@@ -4,8 +4,8 @@
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
 import { getMongoClient } from "@/lib/mongodb";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
-import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { successResponse, errorResponse, handleApiError } from "@/lib/apiResponse";
+import { readSteamIdParam } from "@/lib/apiInput";
 
 export async function GET(req: NextRequest) {
   const limited = await rateLimit(req, "data");
@@ -47,7 +47,6 @@ export async function GET(req: NextRequest) {
       totalMatches: doc.totalMatches ?? 0,
     });
   } catch (err: unknown) {
-    console.error("[Player Stats Error]", err);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "Player Stats Error");
   }
 }

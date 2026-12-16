@@ -3,8 +3,8 @@
 // Private inventories return an empty list. 400 for an invalid SteamID.
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
-import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { successResponse, handleApiError } from "@/lib/apiResponse";
+import { readSteamIdParam } from "@/lib/apiInput";
 import type { SteamInventoryDescription, SteamInventoryPage, SteamInventoryTag } from "@/types/steam-api";
 
 const STEAM_CDN = "https://community.cloudflare.steamstatic.com/economy/image/";
@@ -165,7 +165,6 @@ export async function GET(req: NextRequest) {
 
     return successResponse({ items });
   } catch (err: unknown) {
-    console.error("[Inventory Error]", err);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "Inventory Error");
   }
 }

@@ -8,7 +8,7 @@ import { NextRequest } from "next/server";
 import { MongoClient } from "mongodb";
 import { requireEnv } from "@/lib/env";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse, handleApiError } from "@/lib/apiResponse";
 import { ShareCodeBodySchema } from "@/lib/schemas";
 
 let client: MongoClient | null = null;
@@ -50,8 +50,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("[Match API Error]", err);
-    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "Match API Error");
   }
 }
 
@@ -87,7 +86,6 @@ export async function POST(req: NextRequest) {
 
     return successResponse({ shareCode: cleanCode });
   } catch (err) {
-    console.error("[Match API Error]", err);
-    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "Match API Error");
   }
 }

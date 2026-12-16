@@ -3,9 +3,9 @@
 // banned friends first: { success: true, data: { friends, isPrivate } }. 400 for an invalid SteamID.
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse, handleApiError, GENERIC_SERVER_ERROR } from "@/lib/apiResponse";
 import { optionalEnv } from "@/lib/env";
-import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { readSteamIdParam } from "@/lib/apiInput";
 import type { PlayerSummary } from "@/types/cs2";
 import type { SteamFriendListEntry, SteamPlayerBans } from "@/types/steam-api";
 
@@ -126,7 +126,6 @@ export async function GET(req: NextRequest) {
 
     return successResponse({ friends: enrichedFriends, isPrivate: false });
   } catch (err: unknown) {
-    console.error("[Friends Error]", err);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "Friends Error");
   }
 }

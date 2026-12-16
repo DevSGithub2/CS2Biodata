@@ -20,16 +20,17 @@ export function errorResponse(message: string, status = 400, code = 'BAD_REQUEST
   );
 }
 
-export function handleApiError(err: unknown) {
-  console.error('[API Error]:', err);
+// The only text visitors see for unexpected errors. The real error goes to the server log
+// instead, because err.message can contain internal details (database hosts, URLs, paths).
+export const GENERIC_SERVER_ERROR = 'Something went wrong. Please try again.';
+
+// For a route's catch block: logs the real error under `logLabel` and returns a safe answer.
+//   } catch (err) { return handleApiError(err, "Friends Error"); }
+export function handleApiError(err: unknown, logLabel: string) {
+  console.error(`[${logLabel}]`, err);
 
   if (err instanceof ZodError) {
-    return errorResponse('Validation Error', 422, 'VALIDATION_ERROR', err.issues);
+    return errorResponse('Invalid request.', 400, 'VALIDATION_ERROR', err.issues);
   }
-
-  if (err instanceof Error) {
-    return errorResponse(err.message, 500, 'INTERNAL_SERVER_ERROR');
-  }
-
-  return errorResponse('An unexpected error occurred', 500, 'INTERNAL_SERVER_ERROR');
+  return errorResponse(GENERIC_SERVER_ERROR, 500, 'INTERNAL_SERVER_ERROR');
 }

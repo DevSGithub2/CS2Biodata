@@ -5,7 +5,7 @@
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse, handleApiError } from "@/lib/apiResponse";
 import { ValveLinkSchema } from "@/lib/schemas";
 import { readSteamIdParam } from "@/lib/apiInput";
 import { encryptedAuthCodeUpdate } from "@/lib/services/valveTokens";
@@ -242,8 +242,7 @@ export async function POST(req: NextRequest) {
       matches: discoveredCodes,
     });
   } catch (error: unknown) {
-    console.error("[Sync Error]", error);
-    return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(error, "Sync Error");
   }
 }
 

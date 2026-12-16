@@ -2,9 +2,9 @@
 // Matches queued through /api/matches/sync that include this player: { success: true, data: { matches } }.
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
+import { successResponse, handleApiError } from "@/lib/apiResponse";
 import { getMongoClient } from "@/lib/mongodb";
-import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { readSteamIdParam } from "@/lib/apiInput";
 
 export async function GET(req: NextRequest) {
   const limited = await rateLimit(req, "data");
@@ -28,7 +28,6 @@ export async function GET(req: NextRequest) {
 
     return successResponse({ matches });
   } catch (err: unknown) {
-    console.error("[Matches GET Error]", err);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "Matches GET Error");
   }
 }

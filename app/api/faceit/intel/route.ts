@@ -4,8 +4,8 @@
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
 import { optionalEnv } from "@/lib/env";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
-import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { successResponse, errorResponse, handleApiError, GENERIC_SERVER_ERROR } from "@/lib/apiResponse";
+import { readSteamIdParam } from "@/lib/apiInput";
 import type {
   FaceitHistoryMatch,
   FaceitHistoryResponse,
@@ -176,7 +176,6 @@ export async function GET(req: NextRequest) {
       mapStats,
     });
   } catch (err: unknown) {
-    console.error("[FACEIT Intel Error]", err);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "FACEIT Intel Error");
   }
 }

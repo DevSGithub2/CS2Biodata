@@ -4,8 +4,7 @@
 import { rateLimit } from "@/lib/rateLimit";
 import { z } from "zod";
 import { optionalEnv } from "@/lib/env";
-import { successResponse, errorResponse } from "@/lib/apiResponse";
-import { GENERIC_SERVER_ERROR } from "@/lib/apiInput";
+import { successResponse, errorResponse, handleApiError, GENERIC_SERVER_ERROR } from "@/lib/apiResponse";
 
 // FACEIT player IDs are UUIDs; checking the format keeps anything else out of the API URL.
 const FaceitPlayerIdSchema = z.string().uuid();
@@ -41,7 +40,6 @@ export async function GET(request: Request): Promise<Response> {
 
     return successResponse(await res.json());
   } catch (err: unknown) {
-    console.error("[FACEIT History Error]", err);
-    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    return handleApiError(err, "FACEIT History Error");
   }
 }
