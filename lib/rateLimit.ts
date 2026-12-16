@@ -9,6 +9,7 @@ import { errorResponse } from "@/lib/apiResponse";
 // One document per visitor, route group and time window:
 //   { _id: "lookup:<hashed ip>:<window number>", count, expiresAt }
 // A TTL index deletes each document once its window has ended.
+// If MongoDB is down, requests are counted in memory instead (see countInMemory).
 
 type RateLimitRule = { limit: number; windowSeconds: number };
 
@@ -48,6 +49,59 @@ function visitorKey(req: Request): string {
   return createHash("sha256").update(ip).digest("base64url").slice(0, 22);
 }
 
+async function countInMongo(key: string, windowEnd: number): Promise<number> {
+  const collection = await getCollection();
+  // $inc on an upsert is atomic, so parallel requests can't both read the same count.
+  const doc = await collection.findOneAndUpdate(
+    { _id: key },
+    { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(windowEnd) } },
+    { upsert: true, returnDocument: "after" }
+  );
+  return doc?.count ?? 1;
+}
+
+// Backup counters, used only while MongoDB can't be reached. Same limits, but each dyno
+// counts on its own and the counts reset on restart: weaker than MongoDB, but it keeps the
+// site up during a database outage while still stopping a bot from spamming the Steam API.
+const memoryCounters = new Map<string, { count: number; expiresAt: number }>();
+const MEMORY_PRUNE_THRESHOLD = 5000;
+
+function countInMemory(key: string, windowEnd: number): number {
+  const now = Date.now();
+  // Drop finished windows now and then, so the map can't grow without limit.
+  if (memoryCounters.size > MEMORY_PRUNE_THRESHOLD) {
+    for (const [storedKey, entry] of memoryCounters) {
+      if (entry.expiresAt <= now) memoryCounters.delete(storedKey);
+    }
+  }
+  const entry = memoryCounters.get(key);
+  if (!entry || entry.expiresAt <= now) {
+    memoryCounters.set(key, { count: 1, expiresAt: windowEnd });
+    return 1;
+  }
+  entry.count += 1;
+  return entry.count;
+}
+
+// Log the outage at most once a minute instead of once per request.
+let lastOutageLogAt = 0;
+function logMongoOutage(err: unknown) {
+  if (Date.now() - lastOutageLogAt < 60_000) return;
+  lastOutageLogAt = Date.now();
+  console.error("[Rate Limit] MongoDB unreachable, counting requests in memory:", err);
+}
+
+function tooManyRequests(windowEnd: number, now: number): NextResponse {
+  const retryAfterSeconds = Math.max(1, Math.ceil((windowEnd - now) / 1000));
+  const response = errorResponse(
+    `Too many requests. Please wait ${retryAfterSeconds} seconds and try again.`,
+    429,
+    "RATE_LIMITED"
+  );
+  response.headers.set("Retry-After", String(retryAfterSeconds));
+  return response;
+}
+
 /**
  * Counts this request and returns a 429 response if the visitor is over the limit for
  * `bucket`, otherwise null. Usage at the top of a route:
@@ -60,31 +114,15 @@ export async function rateLimit(req: Request, bucket: RateLimitBucket): Promise<
   const now = Date.now();
   const window = Math.floor(now / windowMs);
   const windowEnd = (window + 1) * windowMs;
+  const key = `${bucket}:${visitorKey(req)}:${window}`;
 
+  let count: number;
   try {
-    const collection = await getCollection();
-    // $inc on an upsert is atomic, so parallel requests can't both read the same count.
-    const doc = await collection.findOneAndUpdate(
-      { _id: `${bucket}:${visitorKey(req)}:${window}` },
-      { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(windowEnd) } },
-      { upsert: true, returnDocument: "after" }
-    );
-
-    if (doc && doc.count > limit) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((windowEnd - now) / 1000));
-      const response = errorResponse(
-        `Too many requests. Please wait ${retryAfterSeconds} seconds and try again.`,
-        429,
-        "RATE_LIMITED"
-      );
-      response.headers.set("Retry-After", String(retryAfterSeconds));
-      return response;
-    }
-    return null;
+    count = await countInMongo(key, windowEnd);
   } catch (err) {
-    // Fail open: if MongoDB is unreachable, serving the request beats taking the site down.
-    // (Real authorization checks, unlike this abuse protection, always fail closed.)
-    console.error("[Rate Limit] Check failed, allowing request:", err);
-    return null;
+    logMongoOutage(err);
+    count = countInMemory(key, windowEnd);
   }
+
+  return count > limit ? tooManyRequests(windowEnd, now) : null;
 }
