@@ -44,7 +44,10 @@ async function getCollection(): Promise<Collection<RateLimitDoc>> {
 // the request from to X-Forwarded-For, so only the LAST entry is trustworthy: anything
 // before it (and headers like X-Real-IP) can be typed by the visitor to dodge the limit.
 // Only a hash is stored, so the rate_limits collection never contains raw IP addresses.
-function visitorKey(req: Request): string {
+// Anything with request headers: a route's Request, or `{ headers: await headers() }` in a page.
+type RequestLike = { headers: { get(name: string): string | null } };
+
+function visitorKey(req: RequestLike): string {
   const forwardedFor = req.headers.get("x-forwarded-for") ?? "";
   const ip = forwardedFor.split(",").pop()?.trim() || "unknown";
   return createHash("sha256").update(ip).digest("base64url").slice(0, 22);
@@ -109,7 +112,7 @@ function tooManyRequests(windowEnd: number, now: number): NextResponse {
  *   const limited = await rateLimit(req, "lookup");
  *   if (limited) return limited;
  */
-export async function rateLimit(req: Request, bucket: RateLimitBucket): Promise<NextResponse | null> {
+export async function rateLimit(req: RequestLike, bucket: RateLimitBucket): Promise<NextResponse | null> {
   const { limit, windowSeconds } = RATE_LIMITS[bucket];
   const windowMs = windowSeconds * 1000;
   const now = Date.now();

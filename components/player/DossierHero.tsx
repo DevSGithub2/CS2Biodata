@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import Image from "next/image";
 import { getFaceitLevelFromElo, getPremierTier } from "@/lib/cs2-assets";
 import { getSteamLevelStyle } from "@/lib/utils/steamLevel";
-import { ExternalLink, Calendar, Database } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, Calendar, Database, ArrowRightLeft } from "lucide-react";
 import { SteamTelemetryCard } from "@/components/player/SteamTelemetryCard";
 import { HeroRankBadges } from "@/components/player/HeroRankBadges";
 import { RawDataDrawer } from "@/components/player/RawDataDrawer";
@@ -190,6 +191,15 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
                   <span>Steam Profile</span>
                   <ExternalLink className="w-3 h-3 opacity-70" />
                 </a>
+
+                {/* Opens /compare with this player already filled in as player A. */}
+                <Link
+                  href={`/compare?a=${encodeURIComponent(steamId64)}`}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-300 hover:text-white text-xs font-mono font-semibold transition-all"
+                >
+                  <ArrowRightLeft className="w-3 h-3 opacity-70" aria-hidden="true" />
+                  <span>Compare</span>
+                </Link>
               </div>
 
               {/* Member since Badge */}

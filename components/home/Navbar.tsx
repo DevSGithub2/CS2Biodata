@@ -60,6 +60,16 @@ export function Navbar() {
             >
               Home
             </Link>
+            <Link
+              href="/compare"
+              className={`relative px-4 py-2 text-xs font-semibold tracking-wider uppercase transition-all duration-200 ${
+                pathname === "/compare"
+                  ? "text-cyan-300 bg-cyan-950/30 border-b-2 border-cyan-400 shadow-[inset_0_-8px_12px_-8px_rgba(0,255,204,0.3)]"
+                  : "text-gray-400 hover:text-gray-200 hover:bg-white/[0.02]"
+              }`}
+            >
+              Compare
+            </Link>
           </nav>
         </div>
 
