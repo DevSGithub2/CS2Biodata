@@ -2,9 +2,13 @@ import { z } from 'zod';
 
 export const SteamIdSchema = z.string().trim().regex(/^\d{17}$/, 'Must be a valid 17-digit SteamID64');
 
-export const PlayerQuerySchema = z.object({
-  q: z.string().trim().min(1, 'Search query cannot be empty'),
-});
+// What a user types to find a player: a SteamID64, vanity name or Steam profile URL.
+// The length cap stops huge strings from being forwarded to the Steam API (real inputs are < 100 chars).
+export const PlayerLookupQuerySchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter a SteamID64, vanity name or Steam profile URL.')
+  .max(200, 'That search is too long for a SteamID, vanity name or profile URL.');
 
 // Steam match history authentication code, e.g. "AAAA-AAAAA-AAAA".
 const AuthCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4}-[A-Z0-9]{5}-[A-Z0-9]{4}$/, 'Invalid authentication code format');

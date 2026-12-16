@@ -6,35 +6,46 @@ import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getMongoClient } from "@/lib/mongodb";
 import { resolveToSteamId64 } from "@/lib/services/steam";
+import { PlayerLookupQuerySchema, SteamIdSchema } from "@/lib/schemas";
 import type { PlayerRankRecord, StoredDossier } from "@/types/gc";
+
+// The "no data" answer the player page expects for a player the GC bot never saw.
+function uncalibratedRank(steamId64: string) {
+  return NextResponse.json({
+    steamId64,
+    premier: { activeSeason: { rating: 0, wins: 0 }, seasons: [] },
+    mapRanks: [],
+    wingman: { wins: 0, rankId: 0, bestRankId: 0 },
+    isCalibrated: false,
+  });
+}
 
 export async function GET(req: NextRequest) {
   const limited = await rateLimit(req, "data");
   if (limited) return limited;
 
-  const { searchParams } = new URL(req.url);
-  const rawQuery = searchParams.get("steamId64")?.trim();
-
-  if (!rawQuery || rawQuery === "undefined" || rawQuery === "null") {
-    return NextResponse.json({
-      steamId64: "",
-      premier: { activeSeason: { rating: 0, wins: 0 }, seasons: [] },
-      mapRanks: [],
-      wingman: { wins: 0, rankId: 0, bestRankId: 0 },
-      isCalibrated: false,
-    });
+  const rawQuery = req.nextUrl.searchParams.get("steamId64") ?? "";
+  const parsedQuery = PlayerLookupQuerySchema.safeParse(rawQuery);
+  // Empty, "undefined"/"null" (sent by the page before data loads) or over-long input: nothing to look up.
+  if (!parsedQuery.success || parsedQuery.data === "undefined" || parsedQuery.data === "null") {
+    return uncalibratedRank("");
   }
+  const query = parsedQuery.data;
 
   try {
-    // 1. Universal Resolution: Convert any input (vanity, URL, SteamID) to 17-digit numeric SteamID64
-    let targetSteamId64 = rawQuery;
-    if (!/^\d{17}$/.test(targetSteamId64)) {
+    // Convert any input (vanity, URL, SteamID) to a 17-digit SteamID64.
+    let targetSteamId64 = query;
+    if (!SteamIdSchema.safeParse(targetSteamId64).success) {
       try {
-        const resolved = await resolveToSteamId64(rawQuery);
+        const resolved = await resolveToSteamId64(query);
         if (resolved) targetSteamId64 = resolved;
       } catch (resolveErr) {
         console.error("[GC Rank] SteamID resolution failed:", resolveErr);
       }
+    }
+    // Ranks are stored by SteamID64 only, so an unresolved name can't match anything.
+    if (!SteamIdSchema.safeParse(targetSteamId64).success) {
+      return uncalibratedRank(targetSteamId64);
     }
 
     // Shared connection pool (lib/mongodb.ts) instead of a new connection per request.
@@ -96,25 +107,11 @@ export async function GET(req: NextRequest) {
     }
 
     // 4. If ID has never synced with GC bot, return clean uncalibrated state
-    if (!record) {
-      return NextResponse.json({
-        steamId64: targetSteamId64,
-        premier: { activeSeason: { rating: 0, wins: 0 }, seasons: [] },
-        mapRanks: [],
-        wingman: { wins: 0, rankId: 0, bestRankId: 0 },
-        isCalibrated: false,
-      });
-    }
+    if (!record) return uncalibratedRank(targetSteamId64);
 
     return NextResponse.json(record);
   } catch (err: unknown) {
     console.error("[GC Player Rank Error]:", err);
-    return NextResponse.json({
-      steamId64: rawQuery,
-      premier: { activeSeason: { rating: 0, wins: 0 }, seasons: [] },
-      mapRanks: [],
-      wingman: { wins: 0, rankId: 0, bestRankId: 0 },
-      isCalibrated: false,
-    });
+    return uncalibratedRank(query);
   }
 }

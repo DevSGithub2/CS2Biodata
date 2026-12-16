@@ -1,6 +1,6 @@
 // GET /api/player/audit?query=<SteamID64 | vanity name | profile URL>
 // Builds the full player profile (Steam, bans, FACEIT, friends, inventory, matches).
-// Returns 400 for an empty query, 404 if Steam has no such player, 502 if Steam is down.
+// Returns 400 for an empty or over-long query, 404 if Steam has no such player, 502 if Steam is down.
 import { rateLimit } from "@/lib/rateLimit";
 import { NextResponse } from "next/server";
 import {
@@ -11,7 +11,7 @@ import {
   SteamApiError,
 } from "@/lib/services/steam";
 import { errorResponse } from "@/lib/apiResponse";
-import { SteamIdSchema } from "@/lib/schemas";
+import { PlayerLookupQuerySchema, SteamIdSchema } from "@/lib/schemas";
 import { fetchFaceitStats } from "@/lib/services/faceit";
 import { fetchCS2Inventory } from "@/lib/services/inventory";
 import { enrichInventoryWithPrices } from "@/lib/services/pricing";
@@ -26,11 +26,11 @@ export async function GET(request: Request) {
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get("query")?.trim();
-
-  if (!query) {
-    return errorResponse("Enter a SteamID64, vanity name or Steam profile URL.", 400, "MISSING_QUERY");
+  const parsedQuery = PlayerLookupQuerySchema.safeParse(searchParams.get("query") ?? "");
+  if (!parsedQuery.success) {
+    return errorResponse(parsedQuery.error.issues[0].message, 400, "INVALID_QUERY");
   }
+  const query = parsedQuery.data;
 
   const playerNotFound = () =>
     errorResponse("No Steam account matches this SteamID, vanity name or profile URL.", 404, "PLAYER_NOT_FOUND");
