@@ -15,6 +15,7 @@ type RateLimitRule = { limit: number; windowSeconds: number };
 
 export const RATE_LIMITS = {
   lookup: { limit: 30, windowSeconds: 60 }, // player search / profile lookups
+  compare: { limit: 15, windowSeconds: 60 }, // compare page: two lookups per request
   data: { limit: 120, windowSeconds: 60 }, // player page tabs (~7 calls per page view)
   write: { limit: 10, windowSeconds: 600 }, // linking match codes, queuing matches
   crawl: { limit: 5, windowSeconds: 600 }, // manual match crawl

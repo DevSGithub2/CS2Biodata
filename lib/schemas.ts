@@ -10,6 +10,12 @@ export const PlayerLookupQuerySchema = z
   .min(1, 'Enter a SteamID64, vanity name or Steam profile URL.')
   .max(200, 'That search is too long for a SteamID, vanity name or profile URL.');
 
+// The two players of /compare?a=...&b=... (each a SteamID64, vanity name or profile URL).
+export const CompareQuerySchema = z.object({
+  a: PlayerLookupQuerySchema,
+  b: PlayerLookupQuerySchema,
+});
+
 // Steam match history authentication code, e.g. "AAAA-AAAAA-AAAA".
 const AuthCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4}-[A-Z0-9]{5}-[A-Z0-9]{4}$/, 'Invalid authentication code format');
 // CS2 match share code, e.g. "CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx".

@@ -140,6 +140,16 @@ export async function fetchFaceitStats(steamId64: string) {
         headshots: lifetime["Average Headshots %"] || "53",
       },
       matches: formattedMatches,
+      // Which of the numbers above really came from FACEIT. When FACEIT sends nothing, the
+      // values fall back to placeholders (a known issue, to be cleaned up later), so features
+      // that compare players (lib/services/compare.ts) only trust the flagged ones.
+      verified: {
+        elo: cs2Game.faceit_elo != null,
+        skillLevel: cs2Game.skill_level != null,
+        winRate: Boolean(lifetime["Win Rate %"]),
+        kdRatio: Boolean(lifetime["Average K/D Ratio"]),
+        recentForm: matchItems.some((m) => (m.stats?.["Result"] ?? m.stats?.["i10"]) !== undefined),
+      },
     };
   } catch (err) {
     console.error("[Faceit Service Error]", err);
