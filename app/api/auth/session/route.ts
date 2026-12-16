@@ -1,7 +1,8 @@
 // GET /api/auth/session
 // Tells the Navbar who is signed in. Reads the signed session cookie (lib/session.ts) and
-// returns { authenticated, user: { steamId, personaName, avatar } }, or authenticated: false.
-import { NextRequest, NextResponse } from "next/server";
+// returns { success: true, data: { authenticated, user: { steamId, personaName, avatar } } }.
+import { NextRequest } from "next/server";
+import { successResponse } from "@/lib/apiResponse";
 import { getMongoClient } from "@/lib/mongodb";
 import { getSessionSteamId } from "@/lib/session";
 import type { SessionUser } from "@/types/api";
@@ -30,9 +31,9 @@ async function loadSessionUser(steamId: string): Promise<SessionUser> {
 export async function GET(req: NextRequest) {
   const steamId = getSessionSteamId(req.cookies);
   if (!steamId) {
-    return NextResponse.json({ authenticated: false, user: null }, { headers: NO_CACHE_HEADERS });
+    return successResponse({ authenticated: false, user: null }, 200, NO_CACHE_HEADERS);
   }
 
   const user = await loadSessionUser(steamId);
-  return NextResponse.json({ authenticated: true, user }, { headers: NO_CACHE_HEADERS });
+  return successResponse({ authenticated: true, user }, 200, NO_CACHE_HEADERS);
 }

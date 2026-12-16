@@ -2,7 +2,6 @@
 // Builds the full player profile (Steam, bans, FACEIT, friends, inventory, matches).
 // Returns 400 for an empty or over-long query, 404 if Steam has no such player, 502 if Steam is down.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextResponse } from "next/server";
 import {
   resolveToSteamId64,
   fetchSteamProfileAndBans,
@@ -10,7 +9,7 @@ import {
   getPlayerExtraSteamTelemetry,
   SteamApiError,
 } from "@/lib/services/steam";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { PlayerLookupQuerySchema, SteamIdSchema } from "@/lib/schemas";
 import { fetchFaceitStats } from "@/lib/services/faceit";
 import { fetchCS2Inventory } from "@/lib/services/inventory";
@@ -54,7 +53,7 @@ export async function GET(request: Request) {
           updatedAt: { $gt: new Date(Date.now() - 5 * 60 * 1000) }
       });
       if (cached && Number(cached.steamLevel) > 0) {
-        return NextResponse.json({
+        return successResponse({
           ...cached,
           source: "mongodb_cache",
           cacheAgeSeconds: Math.round((Date.now() - new Date(cached.updatedAt).getTime()) / 1000)
@@ -157,7 +156,7 @@ export async function GET(request: Request) {
       ).catch(() => {});
     }
 
-    return NextResponse.json({
+    return successResponse({
       ...auditPayload,
       source: "live_aggregated"
     });

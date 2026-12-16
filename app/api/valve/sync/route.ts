@@ -3,9 +3,9 @@
 //   401 if not signed in, 403 if steamId is someone else's, 400 for invalid codes.
 // GET  /api/valve/sync?steamId=...  Read-only list of a player's synced matches.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { ValveLinkSchema } from "@/lib/schemas";
 import { readSteamIdParam } from "@/lib/apiInput";
 import { encryptedAuthCodeUpdate } from "@/lib/services/valveTokens";
@@ -236,8 +236,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       message: `Successfully crawled and ingested ${discoveredCodes.length} matches.`,
       count: discoveredCodes.length,
       matches: discoveredCodes,
@@ -265,12 +264,9 @@ export async function GET(req: NextRequest) {
       .sort({ playedAt: -1, matchTime: -1, syncedAt: -1 })
       .toArray();
 
-    return NextResponse.json({ matches });
+    return successResponse({ matches });
   } catch (err: unknown) {
     console.error("[Valve Sync API] GET error:", err);
-    return NextResponse.json(
-      { matches: [], success: false, error: { message: "Could not load matches.", code: "INTERNAL_SERVER_ERROR" } },
-      { status: 500 }
-    );
+    return errorResponse("Could not load matches.", 500, "INTERNAL_SERVER_ERROR");
   }
 }

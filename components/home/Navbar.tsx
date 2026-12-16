@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Search, CheckCircle2 } from "lucide-react";
 import { TacticalLogo } from "@/components/ui/TacticalLogo";
 import type { SessionUser } from "@/types/api";
+import { fetchApi } from "@/lib/fetchApi";
 
 export function Navbar() {
   const router = useRouter();
@@ -14,15 +15,8 @@ export function Navbar() {
   const [user, setUser] = useState<SessionUser | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth/session", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.authenticated && data.user) {
-          setUser(data.user);
-        } else {
-          setUser(null);
-        }
-      })
+    fetchApi<{ authenticated: boolean; user: SessionUser | null }>("/api/auth/session", { cache: "no-store" })
+      .then((session) => setUser(session.authenticated ? session.user : null))
       .catch(() => setUser(null));
   }, [pathname]);
 

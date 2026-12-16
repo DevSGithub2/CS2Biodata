@@ -16,19 +16,11 @@ import {
   PrivateProfileNotice,
 } from "@/components/player/PlayerPageStates";
 import type { PlayerPageData } from "@/types/player";
-import { fetchApi } from "@/lib/fetchApi";
+import { ApiRequestError, fetchApi } from "@/lib/fetchApi";
 
 type LoadError = { kind: "not_found" } | { kind: "failed"; message: string };
 
 const GENERIC_LOAD_ERROR = "Something went wrong while loading this player. Please try again.";
-
-// The API returns { error: { message } }; fall back to a generic message if the body isn't JSON
-// (for example an HTML error page from the host).
-async function readErrorMessage(res: Response): Promise<string> {
-  const body = await res.json().catch(() => null);
-  const message = body?.error?.message ?? body?.error;
-  return typeof message === "string" && message ? message : GENERIC_LOAD_ERROR;
-}
 
 function safeDecode(value: string): string {
   try {
@@ -42,11 +34,14 @@ type LoadResult = { data: PlayerPageData | null; error: LoadError | null };
 
 async function loadPlayer(id: string): Promise<LoadResult> {
   try {
-    const res = await fetch(`/api/player/audit?query=${encodeURIComponent(id)}`);
-    if (res.status === 404) return { data: null, error: { kind: "not_found" } };
-    if (!res.ok) return { data: null, error: { kind: "failed", message: await readErrorMessage(res) } };
-    return { data: await res.json(), error: null };
-  } catch {
+    const data = await fetchApi<PlayerPageData>(`/api/player/audit?query=${encodeURIComponent(id)}`);
+    return { data, error: null };
+  } catch (err) {
+    if (err instanceof ApiRequestError) {
+      if (err.status === 404) return { data: null, error: { kind: "not_found" } };
+      // No error code means the body wasn't our JSON (e.g. an HTML error page from the host).
+      return { data: null, error: { kind: "failed", message: err.code ? err.message : GENERIC_LOAD_ERROR } };
+    }
     // fetch() only throws when the request never completes (offline, DNS, CORS).
     return { data: null, error: { kind: "failed", message: "Could not reach the server. Check your connection and try again." } };
   }

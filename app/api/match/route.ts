@@ -4,11 +4,11 @@
 // Note: this route still uses its own MongoDB client and the separate "cs2pulse" database;
 // that is part of the match-history rework planned for the end of the project.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { MongoClient } from "mongodb";
 import { requireEnv } from "@/lib/env";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { ShareCodeBodySchema } from "@/lib/schemas";
 
 let client: MongoClient | null = null;
@@ -29,18 +29,17 @@ export async function GET(req: NextRequest) {
     const shareCode = searchParams.get("shareCode");
 
     if (!shareCode) {
-      return NextResponse.json({ success: false, error: "shareCode is required" }, { status: 400 });
+      return errorResponse("shareCode is required", 400, "VALIDATION_ERROR");
     }
 
     const db = await getDb();
     const match = await db.collection("matches").findOne({ shareCode });
 
     if (!match) {
-      return NextResponse.json({ success: false, error: "Match not found" }, { status: 404 });
+      return errorResponse("Match not found", 404, "NOT_FOUND");
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       match: {
         shareCode: match.shareCode,
         status: match.status || "indexed",
@@ -86,7 +85,7 @@ export async function POST(req: NextRequest) {
       { upsert: true }
     );
 
-    return NextResponse.json({ success: true, shareCode: cleanCode });
+    return successResponse({ shareCode: cleanCode });
   } catch (err) {
     console.error("[Match API Error]", err);
     return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");

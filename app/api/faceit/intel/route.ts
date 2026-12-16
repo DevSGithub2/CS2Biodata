@@ -2,9 +2,9 @@
 // FACEIT profile, lifetime stats, recent matches and per-map stats for the FACEIT tab.
 // Returns { linked: false } when the player has no FACEIT account; 400 for an invalid SteamID.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { optionalEnv } from "@/lib/env";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 import type {
   FaceitHistoryMatch,
@@ -41,7 +41,8 @@ export async function GET(req: NextRequest) {
     );
 
     if (!profileRes.ok) {
-      return NextResponse.json({ linked: false, error: "FACEIT profile not found" });
+      // No FACEIT account is a normal answer, not an error.
+      return successResponse({ linked: false });
     }
 
     const profileData: FaceitPlayerProfile = await profileRes.json();
@@ -150,7 +151,7 @@ export async function GET(req: NextRequest) {
         wins: s.stats?.Wins || "0",
       }));
 
-    return NextResponse.json({
+    return successResponse({
       linked: true,
       playerId,
       nickname: profileData.nickname,
@@ -176,6 +177,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: unknown) {
     console.error("[FACEIT Intel Error]", err);
-    return NextResponse.json({ linked: false, success: false, error: { message: GENERIC_SERVER_ERROR, code: "INTERNAL_SERVER_ERROR" } }, { status: 500 });
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 }

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { RefreshCw, Key, Hash, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { fetchApi } from "@/lib/fetchApi";
 
 interface ValveSyncModalProps {
   steamId: string;
@@ -21,7 +22,7 @@ export function ValveSyncModal({ steamId, onSyncComplete }: ValveSyncModalProps)
     setResultMsg(null);
 
     try {
-      const res = await fetch("/api/valve/sync", {
+      const result = await fetchApi<{ count: number }>("/api/valve/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -31,10 +32,7 @@ export function ValveSyncModal({ steamId, onSyncComplete }: ValveSyncModalProps)
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Sync failed");
-
-      setResultMsg(`Successfully imported ${data.totalSynced} matches into MongoDB!`);
+      setResultMsg(`Successfully imported ${result.count} matches into MongoDB!`);
       if (onSyncComplete) onSyncComplete();
       setTimeout(() => {
         setIsOpen(false);

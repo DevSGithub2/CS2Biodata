@@ -3,9 +3,9 @@
 //   401 if not signed in, 403 if steamId is someone else's. Crawling every user is the
 //   cron job's work (/api/cron/sync-matches), not something a public request can start.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { OptionalSteamIdBodySchema } from "@/lib/schemas";
 import { readAuthCode, type ValveTokenDoc } from "@/lib/services/valveTokens";
 import { getMongoClient } from "@/lib/mongodb";
@@ -31,7 +31,9 @@ export async function POST(req: NextRequest) {
     const apiKey = optionalEnv("STEAM_API_KEY");
 
     if (!apiKey) {
-      return NextResponse.json({ error: "STEAM_API_KEY missing in environment" }, { status: 500 });
+      // Logged for us; the visitor only gets a generic message (no config details).
+      console.error("[Valve Crawl] STEAM_API_KEY is not configured");
+      return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
     }
 
     const tokens = await db.collection<ValveTokenDoc>("valvetokens").find({ steamId }).toArray();
@@ -100,7 +102,7 @@ export async function POST(req: NextRequest) {
       summary.push({ steamId: sid, matchesCrawled: crawledCount });
     }
 
-    return NextResponse.json({ success: true, processed: summary });
+    return successResponse({ processed: summary });
   } catch (err: unknown) {
     console.error("[Valve Crawl Error]", err);
     return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");

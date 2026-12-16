@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { RefreshCw, Key, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Radio } from "lucide-react";
+import { fetchApi } from "@/lib/fetchApi";
 
 interface ValveTelemetrySyncProps {
   steamId?: string;
@@ -40,17 +41,12 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/valve/sync", {
+      // fetchApi throws with the server's error message, shown in the catch below.
+      await fetchApi("/api/valve/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ steamId, authCode, shareCode })
       });
-      const data = await res.json();
-
-      if (!res.ok || data.error) {
-        // API errors look like { error: { message } } (lib/apiResponse.ts).
-        throw new Error(data.error?.message || data.error || "Failed to link Valve credentials");
-      }
 
       setFeedback({ type: "success", message: "Autonomous sync enabled. Match crawler actively monitoring." });
       setTokenStatus({

@@ -6,6 +6,7 @@ import type { FaceitTabMatch, PlayerFaceitData, PlayerPageData } from "@/types/p
 import { FaceitProfileHeader } from "./FaceitProfileHeader";
 import { FaceitStatsOverview } from "./FaceitStatsOverview";
 import { FaceitMatchTable } from "./FaceitMatchTable";
+import { ApiRequestError, fetchApi } from "@/lib/fetchApi";
 
 interface FaceitTabProps {
   data?: PlayerPageData;
@@ -25,15 +26,12 @@ export function FaceitTab({ data }: FaceitTabProps) {
       }
       try {
         setLoading(true);
-        const res = await fetch(`/api/faceit?steamId=${targetSteamId}`);
-        const json = await res.json();
-        if (json && !json.error) {
-          setFaceitData(json);
-        } else {
-          setFaceitData(null);
-        }
+        setFaceitData(await fetchApi<PlayerFaceitData>(`/api/faceit?steamId=${targetSteamId}`));
       } catch (err) {
-        console.error("Failed to load FACEIT data", err);
+        // A 404 (no FACEIT account) is normal; only log real failures.
+        if (!(err instanceof ApiRequestError && err.status === 404)) {
+          console.error("Failed to load FACEIT data", err);
+        }
         setFaceitData(null);
       } finally {
         setLoading(false);

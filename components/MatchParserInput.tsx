@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Terminal, Send, CheckCircle2, AlertCircle } from "lucide-react";
+import { fetchApi } from "@/lib/fetchApi";
 
 export function MatchParserInput() {
   const [shareCode, setShareCode] = useState("");
@@ -18,16 +19,11 @@ export function MatchParserInput() {
     setResult(null);
 
     try {
-      const res = await fetch("/api/matches/sync", {
+      const data = await fetchApi<{ matchId: string }>("/api/matches/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shareCode: shareCode.trim() }),
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to decode match share-code.");
-      }
       setResult(data);
     } catch (err: unknown) {
       setError((err instanceof Error && err.message) || "Network sync error occurred.");

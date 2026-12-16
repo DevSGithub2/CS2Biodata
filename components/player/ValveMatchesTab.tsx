@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Calendar, Crosshair } from "lucide-react";
+import { fetchApi } from "@/lib/fetchApi";
 
 interface ValveMatchRecord {
   matchId: string;
@@ -22,9 +23,8 @@ export function ValveMatchesTab({ steamId }: { steamId: string }) {
   useEffect(() => {
     async function fetchMatches() {
       try {
-        const res = await fetch(`/api/valve/sync?steamId=${steamId}`);
-        const data = await res.json();
-        if (data.matches) setMatches(data.matches);
+        const data = await fetchApi<{ matches: ValveMatchRecord[] }>(`/api/valve/sync?steamId=${steamId}`);
+        setMatches(data.matches);
       } catch (err) {
         console.error("Failed to load matches:", err);
       } finally {

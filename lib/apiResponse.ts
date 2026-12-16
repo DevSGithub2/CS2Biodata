@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { ApiResponse } from '@/types/api';
 import { ZodError } from 'zod';
 
-export function successResponse<T>(data: T, status = 200) {
+// `headers` is optional, e.g. Cache-Control for per-user answers.
+export function successResponse<T>(data: T, status = 200, headers?: HeadersInit) {
   return NextResponse.json<ApiResponse<T>>(
     { success: true, data },
-    { status }
+    { status, headers }
   );
 }
 

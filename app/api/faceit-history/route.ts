@@ -2,10 +2,9 @@
 // Returns the player's last 20 CS2 matches from the FACEIT Data API (FACEIT's JSON as-is).
 // 400 if playerId isn't a UUID, FACEIT's status code if FACEIT fails, 500 otherwise.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { optionalEnv } from "@/lib/env";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 
 // FACEIT player IDs are UUIDs; checking the format keeps anything else out of the API URL.
@@ -40,7 +39,7 @@ export async function GET(request: Request): Promise<Response> {
       return errorResponse(`FACEIT API responded with status ${res.status}`, res.status, "FACEIT_ERROR");
     }
 
-    return NextResponse.json(await res.json());
+    return successResponse(await res.json());
   } catch (err: unknown) {
     console.error("[FACEIT History Error]", err);
     return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");

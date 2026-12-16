@@ -2,9 +2,9 @@
 // FACEIT level, Elo, stats and recent matches for a Steam account (lib/services/faceit.ts).
 // 400 for an invalid SteamID, 404 if the player has no FACEIT CS2 profile.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { fetchFaceitStats } from "@/lib/services/faceit";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { readSteamIdParam } from "@/lib/apiInput";
 
 export const dynamic = "force-dynamic";
@@ -21,5 +21,5 @@ export async function GET(req: NextRequest) {
     return errorResponse("No FACEIT profile found", 404, "NOT_FOUND");
   }
 
-  return NextResponse.json(data);
+  return successResponse(data);
 }

@@ -2,9 +2,9 @@
 // Combat stats (K/D, ADR, HS%, kills, deaths, matches) saved for a player.
 // 400 for an invalid SteamID, 404 if no stats have been saved yet.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getMongoClient } from "@/lib/mongodb";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { readSteamIdParam, GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 
 export async function GET(req: NextRequest) {
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       return errorResponse("Stats not found", 404, "NOT_FOUND");
     }
 
-    return NextResponse.json({
+    return successResponse({
       kdRatio: doc.kdRatio ?? 0,
       adr: doc.adr ?? 0,
       headshotPct: doc.headshotPct ?? 0,

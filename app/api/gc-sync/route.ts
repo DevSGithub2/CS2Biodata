@@ -2,9 +2,9 @@
 // Read-only: returns the Premier/Wingman ranks the GC bot saved for a player.
 // Public data, so no sign-in needed; the SteamID is validated before it reaches MongoDB.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getMongoClient } from "@/lib/mongodb";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { SteamIdSchema } from "@/lib/schemas";
 
 export async function POST(req: NextRequest) {
@@ -24,22 +24,20 @@ export async function POST(req: NextRequest) {
     const cached = await db.collection("player_ranks").findOne({ steamId64: steamId64.data });
 
     if (!cached) {
-      return NextResponse.json({
-        success: false,
-        error: "No GC session recorded yet. Ensure GC bot is active and befriend the bot on Steam.",
-      });
+      return errorResponse(
+        "No GC session recorded yet. Ensure GC bot is active and befriend the bot on Steam.",
+        404,
+        "NOT_FOUND"
+      );
     }
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        premier: cached.premier,
-        wingman: cached.wingman,
-        mapRanks: cached.mapRanks || [],
-        commendations: cached.commendations,
-        medals: cached.medals,
-        updatedAt: cached.updatedAt,
-      },
+    return successResponse({
+      premier: cached.premier,
+      wingman: cached.wingman,
+      mapRanks: cached.mapRanks || [],
+      commendations: cached.commendations,
+      medals: cached.medals,
+      updatedAt: cached.updatedAt,
     });
   } catch (error: unknown) {
     console.error("[GC Sync Error]", error);

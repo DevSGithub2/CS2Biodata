@@ -2,11 +2,11 @@
 //   Queues a CS2 match (by share code) for processing, recorded as submitted by the
 //   signed-in user. 401 if not signed in, 403 if steamId64 is someone else's, 400 if invalid.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { decodeMatchShareCode } from "@/lib/services/matchCodeDecoder";
 import { getMongoClient } from "@/lib/mongodb";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { ShareCodeBodySchema } from "@/lib/schemas";
 
 export async function POST(request: NextRequest) {
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     const decoded = decodeMatchShareCode(shareCode);
     if (!decoded) {
-      return NextResponse.json({ error: "Invalid CS2 share code format" }, { status: 400 });
+      return errorResponse("Invalid CS2 share code format", 400, "VALIDATION_ERROR");
     }
 
     const client = await getMongoClient();
@@ -51,8 +51,7 @@ export async function POST(request: NextRequest) {
       { upsert: true }
     );
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       matchId: decoded.matchId,
       status: "queued_for_telemetry"
     });

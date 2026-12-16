@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Info, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { CombatStats, PlayerPageData } from "@/types/player";
+import { fetchApi } from "@/lib/fetchApi";
 
 // Simple, explainable score: start at 100 and subtract for each kind of ban.
 function calculateTrust(data: PlayerPageData) {
@@ -54,11 +55,9 @@ export function OverviewTab({ data, steamId64 }: { data: PlayerPageData; steamId
 
   useEffect(() => {
     if (!steamId64) return;
-    fetch(`/api/player/stats?steamId64=${steamId64}`)
-      .then((res) => res.json())
-      .then((res) => {
-        if (res && !res.error) setCombatStats(res);
-      })
+    fetchApi<CombatStats>(`/api/player/stats?steamId64=${steamId64}`)
+      .then(setCombatStats)
+      // 404 just means no stats saved yet: the tab keeps its placeholders.
       .catch(() => {});
   }, [steamId64]);
 

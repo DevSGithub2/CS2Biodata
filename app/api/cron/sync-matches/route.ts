@@ -4,11 +4,11 @@
 // call it with that header.
 // 401 without the right secret; 500 if CRON_SECRET or STEAM_API_KEY is not configured.
 import { createHash, timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getMongoClient } from "@/lib/mongodb";
 import { ingestMatchAndPropagatePlayers } from "@/lib/services/ingest-match";
 import { optionalEnv } from "@/lib/env";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { GENERIC_SERVER_ERROR } from "@/lib/apiInput";
 import { HAS_AUTH_CODE_FILTER, readAuthCode, type ValveTokenDoc } from "@/lib/services/valveTokens";
 
@@ -123,8 +123,7 @@ export async function GET(req: NextRequest) {
       results.push({ steamId, matchesIngested: crawledForUser });
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       timestamp: new Date().toISOString(),
       processedCount: usersWithTokens.length,
       details: results,

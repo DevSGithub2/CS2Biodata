@@ -3,9 +3,9 @@
 //   401 if not signed in, 403 if steamId is someone else's, 400 for invalid codes.
 // GET  /api/valve/sync-history?steamId=...  Read-only list of saved matches.
 import { rateLimit } from "@/lib/rateLimit";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { authorizeAccountWrite } from "@/lib/apiAuth";
-import { errorResponse } from "@/lib/apiResponse";
+import { successResponse, errorResponse } from "@/lib/apiResponse";
 import { ValveHistorySyncSchema } from "@/lib/schemas";
 import { readSteamIdParam } from "@/lib/apiInput";
 import { getMongoClient } from "@/lib/mongodb";
@@ -100,8 +100,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       syncedCount: matchesFound.length,
       matches: matchesFound,
     });
@@ -130,7 +129,7 @@ export async function GET(req: NextRequest) {
       .limit(30)
       .toArray();
 
-    return NextResponse.json({ success: true, matches });
+    return successResponse({ matches });
   } catch (error: unknown) {
     console.error("[Sync History GET Error]", error);
     return errorResponse("Something went wrong. Please try again.", 500, "INTERNAL_SERVER_ERROR");
