@@ -30,6 +30,7 @@ A free Counter-Strike 2 player lookup. Paste a SteamID64, vanity name or Steam p
 | Data | MongoDB (official driver; mongoose for a few models), zod for validation |
 | External APIs | Steam Web API, Steam Community, FACEIT Data API v4, Valve Game Coordinator (`steam-user` + `globaloffensive`) |
 | Auth | Steam OpenID sign-in |
+| Testing | Vitest (unit tests in `tests/`) |
 | Monitoring | Sentry |
 | Hosting | Heroku (website + API as a web dyno, Game Coordinator worker as a worker dyno), MongoDB Atlas |
 
@@ -82,6 +83,7 @@ Every environment variable is listed in [`.env.example`](.env.example), grouped 
 | `npm run build` | Production build (also type-checks) |
 | `npm run start` | Serve the production build |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run the unit tests once (`npm run test:watch` re-runs them on every save) |
 | `npm run check-env` | List set and missing environment variables (never prints values) |
 
 ## Project structure
@@ -122,14 +124,11 @@ workers/               Heroku background worker that talks to Valve's Game Coord
 scripts/               Env check, database index setup and a match-history poller
 public/                Static files: map images, rank and FACEIT badges, icons
 docs/screenshots/      Images used in this README
+tests/                 Unit tests (SteamID parsing, share codes, zod schemas, session cookie, compare logic)
 middleware.ts          Redirects cs2biotdata.me to www.cs2biotdata.me
 instrumentation.ts     Loads Sentry error monitoring on the server
 Procfile               Tells Heroku to run the web dyno and the worker dyno
 ```
-
-## Roadmap
-
-- Unit tests for SteamID parsing, share-code decoding and input validation.
 
 ## Disclaimer
 
