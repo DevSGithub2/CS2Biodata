@@ -8,8 +8,11 @@ const { decodeMatchShareCode } = require("csgo-sharecode");
 const uri = process.env.MONGODB_URI;
 const accountName = process.env.STEAM_BOT_USERNAME;
 const password = process.env.STEAM_BOT_PASSWORD;
+// The bot account uses the Steam Guard mobile app, which a server can't answer. A refresh token
+// (made once with `npm run bot-token`, valid ~200 days) logs in without a code; password is the fallback.
+const refreshToken = process.env.STEAM_BOT_REFRESH_TOKEN;
 
-if (!uri || !accountName || !password) {
+if (!uri || !(refreshToken || (accountName && password))) {
   console.log("[GC Worker] Bot credentials or MONGODB_URI missing. Worker idling in polling mode.");
   setInterval(() => {}, 1000 * 60);
   return;
@@ -26,10 +29,13 @@ client.on("error", (err) => {
 
 client.on("steamGuard", (domain, _callback) => {
   // The bot can't type a Steam Guard code, so it only logs the request; _callback stays unused.
-  console.log("[GC Worker] Steam Guard code required for domain:", domain);
+  console.error(
+    "[GC Worker] Steam Guard code required" + (domain ? ` (email at ${domain})` : " (mobile app)") +
+      ". Set STEAM_BOT_REFRESH_TOKEN (run `npm run bot-token` locally) so the bot can log in without a code."
+  );
 });
 
-client.logOn({ accountName, password });
+client.logOn(refreshToken ? { refreshToken } : { accountName, password });
 
 client.on("loggedOn", () => {
   console.log("[GC Worker] Steam Bot logged on successfully");

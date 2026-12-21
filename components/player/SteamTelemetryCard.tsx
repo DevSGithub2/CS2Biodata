@@ -105,6 +105,8 @@ export function SteamTelemetryCard({
                 onClick={handleCopyFriendCode}
                 className="text-zinc-400 hover:text-cyan-300 transition-colors shrink-0"
                 title="Copy Friend Code"
+                // An icon-only button needs a text label; title alone isn't reliably read by screen readers.
+                aria-label={copied ? "Friend code copied" : "Copy friend code"}
               >
                 {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
               </button>

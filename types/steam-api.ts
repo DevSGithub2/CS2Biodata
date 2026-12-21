@@ -22,6 +22,8 @@ export interface SteamPlayerBans {
 export interface SteamInventoryTag {
   category?: string;
   internal_name?: string;
+  // Steam now sends the readable value as localized_tag_name; older responses used name.
+  localized_tag_name?: string;
   name?: string;
   color?: string;
 }

@@ -89,13 +89,10 @@ export function Navbar() {
             </div>
           </form>
 
-          {/* Dynamic Steam Sign In / User Profile */}
+          {/* Signed-in user (Steam or email) or the Sign In link */}
           {user ? (
             <div className="flex items-center gap-2">
-              <Link
-                href={`/player/${user.steamId}`}
-                className="flex items-center gap-2.5 rounded-lg border border-cyan-500/30 bg-[#080d14] px-3 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-950/30"
-              >
+              <UserChip user={user}>
                 {user.avatar ? (
                   <Image
                     src={user.avatar}
@@ -113,7 +110,7 @@ export function Navbar() {
                   {user.personaName}
                 </span>
                 <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400" />
-              </Link>
+              </UserChip>
               <form action="/api/auth/signout" method="POST" className="inline m-0 p-0">
                 <button
                   type="submit"
@@ -124,18 +121,28 @@ export function Navbar() {
               </form>
             </div>
           ) : (
-            // A plain <a> is intended: this API route redirects to Steam, so it needs a
-            // full page navigation, not a client-side <Link> transition.
-            // eslint-disable-next-line @next/next/no-html-link-for-pages
-            <a
-              href="/api/auth/steam/login"
+            <Link
+              href="/sign-in"
               className="flex items-center gap-2 rounded-lg bg-[#1a243d] border border-sky-500/30 px-3.5 py-1.5 text-xs font-bold text-sky-400 hover:bg-sky-500/20 hover:border-sky-400 transition cursor-pointer"
             >
               <span className="tracking-widest">SIGN IN</span>
-            </a>
+            </Link>
           )}
         </div>
       </div>
     </header>
+  );
+}
+
+const USER_CHIP_CLASS =
+  "flex items-center gap-2.5 rounded-lg border border-cyan-500/30 bg-[#080d14] px-3 py-1.5 transition";
+
+// Steam users link to their own player page; email users have no SteamID, so a plain label.
+function UserChip({ user, children }: { user: SessionUser; children: React.ReactNode }) {
+  if (!user.steamId) return <div className={USER_CHIP_CLASS}>{children}</div>;
+  return (
+    <Link href={`/player/${user.steamId}`} className={`${USER_CHIP_CLASS} hover:border-cyan-400 hover:bg-cyan-950/30`}>
+      {children}
+    </Link>
   );
 }

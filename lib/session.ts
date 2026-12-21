@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NextResponse } from "next/server";
 import { requireEnv } from "@/lib/env";
 import { SteamIdSchema } from "@/lib/schemas";
+import { IS_PRODUCTION_SITE } from "@/lib/site";
 
 // Signed session cookie. The value is "<payload>.<signature>":
 //   payload   = base64url JSON { sid: SteamID64, exp: expiry in ms }
@@ -14,6 +15,12 @@ export const SESSION_COOKIE = "cs2_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 // Shared parent domain so the cookie works on both www.cs2biotdata.me and cs2biotdata.me.
 const PRODUCTION_COOKIE_DOMAIN = ".cs2biotdata.me";
+
+// Browsers reject a ".cs2biotdata.me" cookie on any other host (localhost or a test copy),
+// so those get a cookie for their own host only.
+function cookieDomain(isLocal: boolean): { domain?: string } {
+  return !isLocal && IS_PRODUCTION_SITE ? { domain: PRODUCTION_COOKIE_DOMAIN } : {};
+}
 
 type SessionPayload = { sid: string; exp: number };
 
@@ -61,11 +68,10 @@ export function getSessionSteamId(cookieStore: CookieReader): string | null {
 
 export function setSessionCookie(response: NextResponse, steamId: string, isLocal: boolean): void {
   response.cookies.set(SESSION_COOKIE, createSessionToken(steamId), {
-    // Browsers reject a ".cs2biotdata.me" domain (and Secure cookies over http) on localhost.
-    ...(isLocal ? {} : { domain: PRODUCTION_COOKIE_DOMAIN }),
+    ...cookieDomain(isLocal),
     path: "/",
     httpOnly: true, // JavaScript in the page can't read it, which limits damage from XSS
-    secure: !isLocal,
+    secure: !isLocal, // browsers reject Secure cookies over plain http on localhost
     sameSite: "lax", // not sent on cross-site POSTs, which blocks most CSRF
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
@@ -78,7 +84,7 @@ export function clearSessionCookie(response: NextResponse, isLocal: boolean): vo
   for (const name of [SESSION_COOKIE, ...LEGACY_COOKIES]) {
     // A cookie is only removed when name, path and domain match how it was set.
     response.cookies.set(name, "", {
-      ...(isLocal ? {} : { domain: PRODUCTION_COOKIE_DOMAIN }),
+      ...cookieDomain(isLocal),
       path: "/",
       httpOnly: true,
       secure: !isLocal,

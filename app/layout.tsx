@@ -2,7 +2,7 @@ import Script from "next/script";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { IS_PRODUCTION_SITE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,6 +19,9 @@ const geistMono = Geist_Mono({
 // (a canonical here would be inherited by every page and point them all at the home page).
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  // robots.txt only asks crawlers not to visit; this "noindex" tag also keeps a test copy's
+  // pages out of search results if someone links to them.
+  ...(IS_PRODUCTION_SITE ? {} : { robots: { index: false, follow: false } }),
   title: {
     default: `${SITE_NAME}: CS2 Player Lookup`,
     template: `%s | ${SITE_NAME}`,

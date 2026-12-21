@@ -16,9 +16,15 @@ const GROUPS = [
   },
   { title: "Required in production", required: false, names: ["CRON_SECRET"] },
   {
+    title: "Heroku GC worker (bot)",
+    required: false,
+    names: ["STEAM_BOT_USERNAME", "STEAM_BOT_PASSWORD", "STEAM_BOT_REFRESH_TOKEN"],
+  },
+  {
     title: "Optional",
     required: false,
     names: [
+      "APP_URL",
       "SENTRY_DSN",
       "NEXT_PUBLIC_SENTRY_DSN",
       "NEXT_PUBLIC_ADSENSE_CLIENT_ID",

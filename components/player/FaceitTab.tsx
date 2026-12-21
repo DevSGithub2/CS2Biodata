@@ -6,6 +6,7 @@ import type { FaceitTabMatch, PlayerFaceitData, PlayerPageData } from "@/types/p
 import { FaceitProfileHeader } from "./FaceitProfileHeader";
 import { FaceitStatsOverview } from "./FaceitStatsOverview";
 import { FaceitMatchTable } from "./FaceitMatchTable";
+import { FaceitMapStats } from "./FaceitMapStats";
 import { ApiRequestError, fetchApi } from "@/lib/fetchApi";
 
 interface FaceitTabProps {
@@ -42,7 +43,7 @@ export function FaceitTab({ data }: FaceitTabProps) {
 
   const activeFaceit = faceitData || data?.faceit;
   const elo = activeFaceit?.elo ?? activeFaceit?.faceit_elo ?? null;
-  const skillLevel = activeFaceit?.skillLevel ?? activeFaceit?.skill_level ?? 1;
+  const skillLevel = activeFaceit?.skillLevel ?? activeFaceit?.skill_level ?? null;
   const region = activeFaceit?.region ?? "--";
   const lifetime = activeFaceit?.lifetime || {};
   const nickname = activeFaceit?.nickname ?? data?.steam?.personaname ?? "CS2 Operative";
@@ -51,18 +52,25 @@ export function FaceitTab({ data }: FaceitTabProps) {
   const matches = useMemo<FaceitTabMatch[]>(() => faceitData?.matches || [], [faceitData]);
   const faceitProfileUrl = `https://www.faceit.com/en/players/${nickname}`;
 
-  const resolvedLevel = elo ? getFaceitLevelFromElo(Number(elo)) : (Number(skillLevel) || 1);
+  // null when FACEIT gave neither Elo nor level: the badge is hidden instead of showing level 1.
+  const resolvedLevel = elo ? getFaceitLevelFromElo(Number(elo)) : skillLevel ? Number(skillLevel) : null;
 
-  const peakElo = useMemo(() => {
-    if (!matches || matches.length === 0) return Number(elo || 1558);
-    const maxMatchElo = Math.max(...matches.map((m) => Number(m.elo || m.playerElo || 0)));
-    return Math.max(Number(elo || 0), maxMatchElo);
-  }, [matches, elo]);
+  // Empty when there are no matches (shown as "—"), never an invented W/L streak.
+  const recentForm = useMemo(
+    () => matches.slice(0, 5).map((m) => (m.isWin || m.result === "W" ? "W" : "L")),
+    [matches]
+  );
 
-  const recentForm = useMemo(() => {
-    if (!matches || matches.length === 0) return ["W", "L", "W", "W", "L"];
-    return matches.slice(0, 5).map((m) => (m.isWin || m.result === "W" ? "W" : "L"));
-  }, [matches]);
+  if (!loading && !activeFaceit?.registered && elo == null) {
+    return (
+      <div className="rounded-xl border border-white/[0.08] bg-[#121316] p-8 text-center font-mono">
+        <p className="text-sm font-bold text-white">No FACEIT profile found</p>
+        <p className="mt-2 text-xs text-zinc-400">
+          This Steam account isn&apos;t linked to a FACEIT CS2 profile, so there are no FACEIT stats to show.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 font-sans text-[#E5E7EB]">
@@ -81,10 +89,10 @@ export function FaceitTab({ data }: FaceitTabProps) {
         resolvedLevel={resolvedLevel}
         lifetime={lifetime}
         matches={matches}
-        peakElo={peakElo}
         recentForm={recentForm}
       />
-      <FaceitMatchTable loading={loading} matches={matches} skillLevel={skillLevel} nickname={nickname} />
+      <FaceitMapStats maps={faceitData?.maps ?? []} />
+      <FaceitMatchTable loading={loading} matches={matches} nickname={nickname} />
     </div>
   );
 }

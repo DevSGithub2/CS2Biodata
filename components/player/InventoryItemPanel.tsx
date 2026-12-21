@@ -1,20 +1,22 @@
-// Right-hand panel of the Inventory tab: big preview and details of the selected item.
+// Right-hand panel of the Inventory tab: preview and Steam's details for the selected item.
 import Image from "next/image";
 import { ExternalLink, Eye, Tag } from "lucide-react";
 import { steamItemImageLoader } from "@/lib/steamImageLoader";
 import type { InventoryItem } from "@/types/player";
-import { getRarityStyle, isStatTrak } from "@/components/player/inventoryStyles";
+import { rarityColor, rarityGlow, splitItemName } from "@/components/player/inventoryStyles";
 
 interface InventoryItemPanelProps {
   item: InventoryItem | null;
   onOpen3D: () => void;
 }
 
-function DetailRow({ label, value, valueClass }: { label: string; value: string; valueClass: string }) {
+function DetailRow({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="flex justify-between items-center">
-      <span className="text-gray-500 text-[11px]">{label}</span>
-      <span className={`font-bold ${valueClass}`}>{value}</span>
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-gray-500">{label}</dt>
+      <dd className="truncate text-right font-semibold text-gray-200" style={color ? { color } : undefined}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -22,30 +24,35 @@ function DetailRow({ label, value, valueClass }: { label: string; value: string;
 export function InventoryItemPanel({ item, onOpen3D }: InventoryItemPanelProps) {
   if (!item) {
     return (
-      <div className="h-full flex items-center justify-center text-xs text-gray-500">
-        Select an item from the inventory grid to inspect
+      <div className="flex h-full items-center justify-center py-10 text-xs text-gray-500">
+        Select an item to see its details
       </div>
     );
   }
 
-  const rarity = getRarityStyle(item.rarityColor);
-  const statTrak = isStatTrak(item);
+  const color = rarityColor(item);
+  const { title, subtitle } = splitItemName(item);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-        <span className="text-[10px] text-gray-400 uppercase font-bold tracking-widest flex items-center gap-1.5">
-          <Eye className="w-3.5 h-3.5 text-cyan-400" />
-          INSPECT TELEMETRY
+    <div className="space-y-3">
+      <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+        <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+          <Eye className="h-3.5 w-3.5 text-cyan-400" />
+          Item details
         </span>
-        <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.1] ${rarity.name}`}>
-          {rarity.label}
-        </span>
+        {item.rarity && (
+          <span
+            className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[10px] font-black uppercase"
+            style={{ color }}
+          >
+            {item.rarity}
+          </span>
+        )}
       </div>
 
       <div
-        className="relative w-full h-56 rounded-md border border-white/[0.08] flex items-center justify-center p-4 overflow-hidden"
-        style={{ background: `radial-gradient(circle, ${rarity.bgGlow} 0%, #05080e 100%)` }}
+        className="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-md border border-white/[0.08] p-4"
+        style={{ background: `radial-gradient(circle, ${rarityGlow(item, 0.22)} 0%, #05080e 75%)` }}
       >
         {item.icon ? (
           <Image
@@ -54,61 +61,66 @@ export function InventoryItemPanel({ item, onOpen3D }: InventoryItemPanelProps) 
             alt={item.name}
             width={320}
             height={240}
-            className="max-h-[92%] max-w-[92%] w-auto h-auto object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.95)] scale-110"
+            className="h-auto max-h-full w-auto max-w-full object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.9)]"
           />
         ) : (
-          <span className="text-xs text-gray-500">Asset Missing</span>
+          <span className="text-xs text-gray-500">No image</span>
         )}
       </div>
 
       <div>
-        <h4 className={`text-base font-black leading-snug ${rarity.name}`}>{item.name}</h4>
-        <p className="text-xs text-gray-400 mt-0.5">{item.wear || "Standard Condition"}</p>
+        {subtitle && <p className="text-[11px] text-gray-500">{subtitle}</p>}
+        <h4 className="text-sm font-black leading-snug" style={{ color }}>
+          {title}
+        </h4>
 
         {item.nametag && (
-          <div className="mt-2 flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-950/40 border border-amber-500/30 text-amber-300 text-[11px]">
-            <Tag className="w-3 h-3 text-amber-400 shrink-0" />
+          <div className="mt-2 flex items-center gap-1.5 rounded border border-amber-500/30 bg-amber-950/40 px-2 py-1 text-[11px] text-amber-300">
+            <Tag className="h-3 w-3 shrink-0 text-amber-400" />
             <span className="font-semibold">&quot;{item.nametag}&quot;</span>
           </div>
         )}
 
         {item.stickers && (
-          <div className="mt-2 p-2 rounded bg-white/[0.03] border border-white/[0.08] text-[10px] text-gray-400">
-            <span className="text-gray-500 font-bold block mb-0.5">APPLIED STICKERS:</span>
+          <div className="mt-2 rounded border border-white/[0.08] bg-white/[0.03] p-2 text-[10px] text-gray-400">
+            <span className="mb-0.5 block font-bold text-gray-500">STICKERS</span>
             <span>{item.stickers}</span>
           </div>
         )}
       </div>
 
-      <div className="space-y-2 pt-3 border-t border-white/[0.08] text-xs">
-        <DetailRow label="Item Class" value={item.weapon || item.type} valueClass="text-gray-200 uppercase" />
-        <DetailRow label="Wear State" value={item.wear || "Vanilla"} valueClass="text-gray-200" />
+      <dl className="space-y-1.5 border-t border-white/[0.08] pt-3 text-[11px]">
+        <DetailRow label="Type" value={item.weapon || item.type} />
+        <DetailRow label="Exterior" value={item.wear || "No wear"} />
         <DetailRow
-          label="StatTrak™ Certified"
-          value={statTrak ? "YES" : "NO"}
-          valueClass={statTrak ? "text-[#cf6a32]" : "text-gray-500"}
+          label="Quality"
+          value={item.quality || "Normal"}
+          color={item.quality === "StatTrak™" ? "#cf6a32" : item.quality === "Souvenir" ? "#ffd700" : undefined}
         />
-        <DetailRow label="Valve Rarity" value={rarity.label} valueClass={rarity.name} />
-      </div>
+        <DetailRow label="Rarity" value={item.rarity || "—"} color={color} />
+        <DetailRow label="Tradable" value={item.tradable ? "Yes" : "No"} />
+      </dl>
 
-      <div className="pt-2 flex items-center gap-2">
+      <div className="flex items-center gap-2 pt-1">
         <button
           type="button"
           onClick={onOpen3D}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 hover:border-cyan-400 text-xs font-bold text-cyan-300 hover:text-cyan-200 transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] active:scale-98 cursor-pointer"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-[11px] font-bold text-cyan-300 transition-colors hover:border-cyan-400 hover:bg-cyan-500/20"
         >
-          <Eye className="w-3.5 h-3.5 text-cyan-400" />
-          <span>3D VIEW</span>
+          <Eye className="h-3.5 w-3.5 text-cyan-400" />
+          3D VIEW
         </button>
-        <a
-          href={`https://steamcommunity.com/market/listings/730/${encodeURIComponent(item.name)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] hover:border-white/25 text-xs font-bold text-gray-200 hover:text-white transition-all active:scale-98 text-center"
-        >
-          <span>Steam Market</span>
-          <ExternalLink className="w-3.5 h-3.5 text-gray-400" />
-        </a>
+        {item.marketable !== false && (
+          <a
+            href={`https://steamcommunity.com/market/listings/730/${encodeURIComponent(item.name)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-[11px] font-bold text-gray-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
+          >
+            Steam Market
+            <ExternalLink className="h-3 w-3 text-gray-400" />
+          </a>
+        )}
       </div>
     </div>
   );

@@ -1,3 +1,5 @@
+import type { FaceitMapStats } from "@/lib/services/faceit";
+
 // The player page data: the /api/player/audit response merged with /api/gc/player-rank.
 // Older stored records use other field names (snake_case, lowercase Steam names), so the
 // components read several alternatives and every field here is optional.
@@ -71,22 +73,18 @@ export interface ModeRank {
 // One match in the FACEIT tab (from /api/faceit, see lib/services/faceit.ts).
 export interface FaceitTabMatch {
   id?: string;
-  date?: string;
-  time?: string;
+  finishedAt?: string | null; // ISO date; formatted in the browser (lib/formatDate.ts)
   isWin?: boolean;
   result?: string;
-  score?: string;
-  level?: number;
-  skillLevel?: number;
-  skill_level?: number;
-  elo?: number;
-  playerElo?: number;
-  eloAfter?: number;
-  eloChange?: number;
-  rating?: number;
+  score?: string | null;
+  hsPercent?: number | null;
+  // Kills per round (FACEIT "K/R Ratio").
+  krRatio?: number | null;
+  mvps?: number | null;
+  multiKills?: { triple: number; quadro: number; penta: number };
   kda?: string;
   kd?: number;
-  adr?: number;
+  adr?: number | null;
   map?: string;
 }
 
@@ -98,14 +96,29 @@ export interface PlayerFaceitData {
   avatar?: string;
   country?: string;
   region?: string;
-  elo?: number;
+  elo?: number | null;
   faceit_elo?: number;
   faceitElo?: number;
   level?: number;
-  skillLevel?: number;
+  skillLevel?: number | null;
   skill_level?: number;
   activated_at?: string;
-  lifetime?: { matches?: number | string; winRate?: string; kdRatio?: number | string; headshots?: string };
+  lifetime?: {
+    matches?: number | string | null;
+    winRate?: string | null;
+    kdRatio?: number | string | null;
+    headshots?: string | null;
+    clutch1v1Percent?: number | null;
+    clutch1v2Percent?: number | null;
+    utilityDamagePerRound?: number | null;
+    adr?: number | null;
+    wins?: number | null;
+    longestWinStreak?: number | null;
+    currentWinStreak?: number | null;
+    entrySuccessPercent?: number | null;
+    flashSuccessPercent?: number | null;
+  };
+  maps?: FaceitMapStats[];
   matches?: FaceitTabMatch[];
   rankingCountry?: number;
   country_ranking?: number;
@@ -190,7 +203,9 @@ export interface InventoryItem {
   name: string;
   type: string;
   weapon?: string;
-  wear?: string;
+  wear?: string | null;
+  rarity?: string | null;
+  quality?: string | null;
   icon?: string;
   rarityColor?: string;
   rarityScore?: number;
@@ -201,17 +216,7 @@ export interface InventoryItem {
 }
 
 // One friend from GET /api/friends.
-export interface SteamFriend {
-  steamid: string;
-  personaname?: string;
-  avatar?: string;
-  profileurl?: string;
-  isBanned?: boolean;
-  banType?: string;
-  vacBanned?: boolean;
-  communityBanned?: boolean;
-  relationship?: string;
-}
+export type { FriendWithBans as SteamFriend, FriendStatus } from "@/lib/services/friends";
 
 interface ValveMatchPlayer {
   kills?: number;
@@ -246,9 +251,5 @@ export interface ValveMatchSummary {
 }
 
 // GET /api/player/stats
-export interface CombatStats {
-  kdRatio?: number;
-  adr?: number;
-  headshotPct?: number;
-  totalKills?: number;
-}
+// GET /api/player/stats (lib/services/combatStats.ts). null parts are not available.
+export type { CombatStatsResult as CombatStats } from "@/lib/services/combatStats";

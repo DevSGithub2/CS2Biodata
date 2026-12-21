@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Search, Sparkles } from "lucide-react";
 import type { InventoryItem } from "@/types/player";
 import { fetchApi } from "@/lib/fetchApi";
-import { buildInventoryCategories, filterInventory } from "@/components/player/inventoryStyles";
+import { buildInventoryCategories, filterInventory, rarityOptions } from "@/components/player/inventoryStyles";
 import { InventoryItemCard } from "@/components/player/InventoryItemCard";
 import { InventoryItemPanel } from "@/components/player/InventoryItemPanel";
 
@@ -51,6 +51,7 @@ export function InventoryTab({ steamId64 }: { steamId64: string }) {
   }, [steamId64]);
 
   const categories = useMemo(() => buildInventoryCategories(inventory), [inventory]);
+  const rarities = useMemo(() => rarityOptions(inventory), [inventory]);
   const filteredInventory = useMemo(
     () => filterInventory(inventory, { category, search, rarity, statTrakOnly }),
     [inventory, category, search, rarity, statTrakOnly]
@@ -58,25 +59,26 @@ export function InventoryTab({ steamId64 }: { steamId64: string }) {
 
   function selectCategory(categoryId: string) {
     setCategory(categoryId);
-    const firstMatch = inventory.find((item) => categoryId === "all" || item.type === categoryId);
+    const [firstMatch] = filterInventory(inventory, { category: categoryId, search: "", rarity: "all", statTrakOnly: false });
     if (firstMatch) setSelectedItem(firstMatch);
   }
 
   return (
-    <div className="rounded-lg bg-[#060a10]/95 border border-white/[0.08] p-5 lg:p-6 space-y-5 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-white/[0.08] gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h3 className="text-base font-black text-white uppercase tracking-wider">Counter-Strike 2 Weapon Storage</h3>
-            <span className="px-2.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/40 text-[10px] text-cyan-300 font-bold">
-              {filteredInventory.length} ITEMS
-            </span>
-          </div>
-          <p className="text-xs text-gray-500 mt-0.5">Discrete item classifications • Direct Steam CDN assets</p>
+    <div className="rounded-lg bg-[#060a10]/95 border border-white/[0.08] p-4 lg:p-5 space-y-4 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-sm font-black text-white uppercase tracking-wider">CS2 Inventory</h3>
+          <span className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/40 text-[10px] text-cyan-300 font-bold">
+            {filteredInventory.length === inventory.length
+              ? `${inventory.length} ITEMS`
+              : `${filteredInventory.length} / ${inventory.length} ITEMS`}
+          </span>
         </div>
+        <p className="text-[11px] text-gray-500">Live from Steam · public inventory only</p>
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1.5 pt-0.5">
+      {/* Wraps onto a second line instead of hiding categories off-screen. */}
+      <div className="flex flex-wrap items-center gap-1.5">
         {categories
           .filter((cat) => cat.id === "all" || cat.count > 0)
           .map((cat) => {
@@ -86,13 +88,14 @@ export function InventoryTab({ steamId64 }: { steamId64: string }) {
               <button
                 key={cat.id}
                 onClick={() => selectCategory(cat.id)}
-                className={`group flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-bold uppercase transition-all whitespace-nowrap select-none active:scale-95 shrink-0 ${
+                aria-pressed={isSelected}
+                className={`group flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-bold uppercase transition-colors whitespace-nowrap select-none ${
                   isSelected
                     ? "bg-cyan-500/15 border-cyan-400 text-white shadow-[0_0_12px_rgba(0,255,204,0.2)]"
                     : "bg-[#090e17] border-white/[0.08] text-gray-400 hover:text-gray-200 hover:border-white/20"
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isSelected ? "text-cyan-400" : cat.color || "text-gray-500 group-hover:text-gray-300"}`} />
+                <Icon className={`w-3 h-3 ${isSelected ? "text-cyan-400" : cat.color || "text-gray-500 group-hover:text-gray-300"}`} />
                 <span>{cat.label}</span>
                 <span
                   className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
@@ -138,12 +141,12 @@ export function InventoryTab({ steamId64 }: { steamId64: string }) {
             onChange={(e) => setRarity(e.target.value)}
             className="px-2.5 py-1.5 rounded bg-black/50 border border-white/[0.08] focus:border-cyan-400 text-xs text-gray-300 focus:outline-none cursor-pointer"
           >
-            <option value="all">All Rarities</option>
-            <option value="gold">Extraordinary (Gold)</option>
-            <option value="covert">Covert (Red)</option>
-            <option value="classified">Classified (Pink)</option>
-            <option value="restricted">Restricted (Purple)</option>
-            <option value="milspec">Mil-Spec (Blue)</option>
+            <option value="all">All rarities</option>
+            {rarities.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -156,14 +159,14 @@ export function InventoryTab({ steamId64 }: { steamId64: string }) {
       ) : filteredInventory.length === 0 ? (
         <div className="py-20 text-center text-gray-500 text-xs">No items match the selected category or filter criteria.</div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
           <div
-            className="xl:col-span-8 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-[720px] overflow-y-auto pr-2"
+            className="grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1.5 sm:gap-2 max-h-[640px] overflow-y-auto pr-1.5 content-start"
             style={scrollbarStyle}
           >
-            {filteredInventory.map((item, idx) => (
+            {filteredInventory.map((item) => (
               <InventoryItemCard
-                key={idx}
+                key={item.id}
                 item={item}
                 isSelected={isSameItem(selectedItem, item)}
                 onSelect={() => setSelectedItem(item)}
@@ -171,7 +174,7 @@ export function InventoryTab({ steamId64 }: { steamId64: string }) {
             ))}
           </div>
 
-          <div className="xl:col-span-4 sticky top-6 rounded-lg bg-[#090d15] border border-white/[0.1] p-5 flex flex-col justify-between shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+          <div className="lg:sticky lg:top-24 rounded-lg bg-[#090d15] border border-white/[0.1] p-4 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
             <InventoryItemPanel item={selectedItem} onOpen3D={() => setIs3DModalOpen(true)} />
           </div>
         </div>

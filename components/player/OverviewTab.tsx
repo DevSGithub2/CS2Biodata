@@ -1,11 +1,12 @@
 "use client";
 
-// Overview tab: a trust score worked out from the player's Steam bans, plus combat stats
-// (K/D, ADR, HS%, kills) from our own match records via /api/player/stats.
+// Overview tab: a trust score worked out from the player's Steam bans, plus the player's
+// FACEIT profile stats via /api/player/stats.
 import { useEffect, useState } from "react";
 import { Info, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { CombatStats, PlayerPageData } from "@/types/player";
 import { fetchApi } from "@/lib/fetchApi";
+import { OverviewFaceitCard } from "@/components/player/OverviewFaceitCard";
 
 // Simple, explainable score: start at 100 and subtract for each kind of ban.
 function calculateTrust(data: PlayerPageData) {
@@ -32,14 +33,7 @@ function calculateTrust(data: PlayerPageData) {
   return { percentage, label, color, isVacBanned, isCommunityBanned, economyBan, numVacBans: bans.numberOfVacBans ?? 0 };
 }
 
-function StatTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="p-3 rounded bg-white/[0.02] border border-white/[0.05]">
-      <span className="text-[10px] text-gray-400 uppercase font-bold">{label}</span>
-      <div className="text-2xl font-black text-white mt-1">{value}</div>
-    </div>
-  );
-}
+type StatsState = { status: "loading" } | { status: "ready"; stats: CombatStats } | { status: "error" };
 
 function TrustRow({ label, value, isBad, valueClass }: { label: string; value: string | number; isBad?: boolean; valueClass?: string }) {
   return (
@@ -51,17 +45,17 @@ function TrustRow({ label, value, isBad, valueClass }: { label: string; value: s
 }
 
 export function OverviewTab({ data, steamId64 }: { data: PlayerPageData; steamId64: string }) {
-  const [combatStats, setCombatStats] = useState<CombatStats | null>(null);
+  const [statsState, setStatsState] = useState<StatsState>({ status: "loading" });
 
   useEffect(() => {
     if (!steamId64) return;
     fetchApi<CombatStats>(`/api/player/stats?steamId64=${steamId64}`)
-      .then(setCombatStats)
-      // 404 just means no stats saved yet: the tab keeps its placeholders.
-      .catch(() => {});
+      .then((stats) => setStatsState({ status: "ready", stats }))
+      .catch(() => setStatsState({ status: "error" }));
   }, [steamId64]);
 
   const trust = calculateTrust(data);
+  const faceit = statsState.status === "ready" ? statsState.stats.faceit : null;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -118,21 +112,7 @@ export function OverviewTab({ data, steamId64 }: { data: PlayerPageData; steamId
       </div>
 
       <div className="lg:col-span-9 space-y-6">
-        <div className="rounded-lg bg-[#070b12]/95 border border-white/[0.08] p-5 shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.06]">
-            <span className="text-xs font-bold text-gray-300 uppercase tracking-widest">COMBAT TELEMETRY</span>
-            <span className="text-[11px] text-cyan-400/80 bg-cyan-950/40 px-2.5 py-0.5 rounded border border-cyan-500/30">
-              {combatStats ? "LIVE BUFFER" : "SYNCING WITH GC..."}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <StatTile label="K/D RATIO" value={combatStats?.kdRatio ? Number(combatStats.kdRatio).toFixed(2) : "—"} />
-            <StatTile label="ADR" value={combatStats?.adr ? Number(combatStats.adr).toFixed(1) : "—"} />
-            <StatTile label="HEADSHOT %" value={combatStats?.headshotPct ? `${combatStats.headshotPct}%` : "—"} />
-            <StatTile label="TOTAL KILLS" value={combatStats?.totalKills ? combatStats.totalKills.toLocaleString() : "—"} />
-          </div>
-        </div>
+        <OverviewFaceitCard faceit={faceit} loading={statsState.status === "loading"} />
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import React from "react";
+import { countryFlag } from "@/lib/countryFlag";
 import Image from "next/image";
 import { ExternalLink, Flame } from "lucide-react";
 import { FaceitSkillBadge } from "@/components/ui/FaceitSkillBadge";
@@ -9,7 +10,7 @@ interface FaceitProfileHeaderProps {
   nickname: string;
   region: string;
   elo: PlayerFaceitData["elo"] | null;
-  resolvedLevel: number;
+  resolvedLevel: number | null;
   // Live /api/faceit response; country/global rankings only come from there.
   faceitData: PlayerFaceitData | null;
   faceitProfileUrl: string;
@@ -41,9 +42,11 @@ export function FaceitProfileHeader({
                 {(nickname || "?")[0].toUpperCase()}
               </div>
             )}
-            <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#1e2025] border border-white/15">
-              <FaceitSkillBadge level={resolvedLevel} size={22} />
-            </div>
+            {resolvedLevel ? (
+              <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#1e2025] border border-white/15">
+                <FaceitSkillBadge level={resolvedLevel} size={22} />
+              </div>
+            ) : null}
           </div>
 
           <div>
@@ -58,9 +61,11 @@ export function FaceitProfileHeader({
 
             <div className="mt-2 flex items-center gap-3">
               <span className="text-2xl font-black tracking-tight text-white font-mono">{elo != null && !isNaN(Number(elo)) ? `${Number(elo).toLocaleString()} ELO` : "UNRANKED"}</span>
-              <span className="rounded border border-[#FF5500]/30 bg-[#FF5500]/10 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-[#FF5500] uppercase">
-                Level {resolvedLevel}
-              </span>
+              {resolvedLevel ? (
+                <span className="rounded border border-[#FF5500]/30 bg-[#FF5500]/10 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-[#FF5500] uppercase">
+                  Level {resolvedLevel}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
@@ -75,7 +80,7 @@ export function FaceitProfileHeader({
               <>
                 {countryRank ? (
                   <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-black/40 px-3 py-2 shadow-inner">
-                    <span className="text-sm">🇮🇳</span>
+                    <span className="text-sm" aria-hidden="true">{countryFlag(faceitData?.country) ?? "🌍"}</span>
                     <div className="flex flex-col text-right font-mono">
                       <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold">Country</span>
                       <span className="text-xs font-black text-white">#{Number(countryRank).toLocaleString()}</span>

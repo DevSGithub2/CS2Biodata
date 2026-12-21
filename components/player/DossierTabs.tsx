@@ -1,10 +1,9 @@
 "use client";
 
 // Tab bar of the player page. Each tab lives in its own component and loads its own data.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Activity, Award, Briefcase, Gamepad2, Trophy, Users, type LucideIcon } from "lucide-react";
 import type { PlayerPageData } from "@/types/player";
-import { fetchApi } from "@/lib/fetchApi";
 import { FaceitTab } from "@/components/player/FaceitTab";
 import { SkillGroupsTab } from "@/components/player/SkillGroupsTab";
 import { OverviewTab } from "@/components/player/OverviewTab";
@@ -26,12 +25,11 @@ const TABS: { id: TabKey; label: string; icon: LucideIcon }[] = [
 // These tabs stay mounted (just hidden) after their first visit, so switching back
 // doesn't reload their data or reset filters. Overview mounts immediately because its
 // combat stats were always requested as soon as the page opened.
-const KEEP_ALIVE_TABS: TabKey[] = ["overview", "inventory", "valve", "friends"];
+const KEEP_ALIVE_TABS: TabKey[] = ["overview", "ranks", "inventory", "valve", "friends"];
 
 export function DossierTabs({ data }: { data: PlayerPageData }) {
   const [activeTab, setActiveTab] = useState<TabKey>("inventory");
   const [visitedTabs, setVisitedTabs] = useState<Set<TabKey>>(() => new Set<TabKey>(["inventory", "overview"]));
-  const [mapRanks, setMapRanks] = useState<Partial<PlayerPageData> | null>(null);
 
   const steamId64 = data?.steam?.steamId64 || data?.steamId64 || "";
 
@@ -40,18 +38,12 @@ export function DossierTabs({ data }: { data: PlayerPageData }) {
     setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
   }
 
-  // Skill Groups is unmounted when hidden, so its rank data is kept here to avoid refetching.
-  useEffect(() => {
-    if (!steamId64 || activeTab !== "ranks" || mapRanks) return;
-    fetchApi<Partial<PlayerPageData>>(`/api/gc/player-rank?steamId64=${steamId64}`)
-      .then((ranks) => setMapRanks(ranks))
-      .catch(() => {});
-  }, [activeTab, steamId64, mapRanks]);
-
   function renderKeepAliveTab(tab: TabKey) {
     switch (tab) {
       case "overview":
         return <OverviewTab data={data} steamId64={steamId64} />;
+      case "ranks":
+        return <SkillGroupsTab steamId64={steamId64} />;
       case "inventory":
         return <InventoryTab steamId64={steamId64} />;
       case "valve":
@@ -92,8 +84,6 @@ export function DossierTabs({ data }: { data: PlayerPageData }) {
             {renderKeepAliveTab(tab)}
           </div>
         ))}
-
-        {activeTab === "ranks" && <SkillGroupsTab data={{ ...data, ...(mapRanks ?? {}) }} />}
 
         {activeTab === "faceit" && <FaceitTab data={data} />}
       </div>

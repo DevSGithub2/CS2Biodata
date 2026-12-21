@@ -42,7 +42,7 @@ export function Inspect3DModal({ item, isOpen, onClose }: Inspect3DModalProps) {
       ? "https://community.cloudflare.steamstatic.com/economy/image/" + item.icon_url_large
       : "");
 
-  const itemWear = item.wear || (item.floatvalue ? "Float: " + Number(item.floatvalue).toFixed(4) : "Field-Tested");
+  const itemWear = item.wear || (item.floatvalue ? "Float: " + Number(item.floatvalue).toFixed(4) : "No wear");
   const itemType = item.type || item.weapon || "Knife / Melee";
   const isStattrak = item.is_stattrak || itemName.includes("StatTrak™");
 

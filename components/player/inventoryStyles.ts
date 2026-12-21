@@ -1,4 +1,4 @@
-// Display helpers for the Inventory tab: Valve rarity colours and item categories.
+// Display helpers for the Inventory tab: rarity colours, item name parts and categories.
 import {
   Crosshair,
   Disc,
@@ -9,6 +9,7 @@ import {
   Package,
   Paintbrush,
   Pin,
+  Sticker,
   Swords,
   Target,
   UserCheck,
@@ -17,89 +18,49 @@ import {
 } from "lucide-react";
 import type { InventoryItem } from "@/types/player";
 
-export interface RarityStyle {
-  bar: string;
-  border: string;
-  glow: string;
-  name: string;
-  label: string;
-  bgGlow: string;
+// Steam sends each item's rarity colour, so we use it directly (inline style) instead of
+// guessing the rarity from a fixed list of colours.
+const FALLBACK_RARITY_COLOR = "#b0c3d9";
+
+export function rarityColor(item: InventoryItem): string {
+  return /^#[0-9a-f]{6}$/i.test(item.rarityColor || "") ? (item.rarityColor as string) : FALLBACK_RARITY_COLOR;
 }
 
-// Tailwind needs full class names written out (it can't build "bg-[#" + hex + "]" at runtime),
-// so each rarity has its own literal set of classes.
-export function getRarityStyle(color?: string): RarityStyle {
-  const hex = (color || "").replace("#", "").toLowerCase();
+// "#d32ce6" + alpha → "rgba(211, 44, 230, 0.12)", for soft glows behind item images.
+export function rarityGlow(item: InventoryItem, alpha: number): string {
+  const hex = rarityColor(item).slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
-  if (hex === "ffd700" || hex === "e4ae39" || hex.includes("ffd")) {
-    return {
-      bar: "bg-[#ffd700]",
-      border: "hover:border-[#ffd700]",
-      glow: "hover:shadow-[0_0_16px_rgba(255,215,0,0.25)]",
-      name: "text-[#ffd700]",
-      label: "Extraordinary",
-      bgGlow: "rgba(255, 215, 0, 0.08)",
-    };
-  }
-  if (hex === "eb4b4b" || hex.includes("eb4")) {
-    return {
-      bar: "bg-[#eb4b4b]",
-      border: "hover:border-[#eb4b4b]",
-      glow: "hover:shadow-[0_0_16px_rgba(235,75,75,0.25)]",
-      name: "text-[#eb4b4b]",
-      label: "Covert",
-      bgGlow: "rgba(235, 75, 75, 0.08)",
-    };
-  }
-  if (hex === "d32ce6" || hex.includes("d32")) {
-    return {
-      bar: "bg-[#d32ce6]",
-      border: "hover:border-[#d32ce6]",
-      glow: "hover:shadow-[0_0_16px_rgba(211,44,230,0.25)]",
-      name: "text-[#d32ce6]",
-      label: "Classified",
-      bgGlow: "rgba(211, 44, 230, 0.08)",
-    };
-  }
-  if (hex === "8847ff" || hex.includes("884")) {
-    return {
-      bar: "bg-[#8847ff]",
-      border: "hover:border-[#8847ff]",
-      glow: "hover:shadow-[0_0_16px_rgba(136,71,255,0.25)]",
-      name: "text-[#8847ff]",
-      label: "Restricted",
-      bgGlow: "rgba(136, 71, 255, 0.08)",
-    };
-  }
-  if (hex === "4b69ff" || hex.includes("4b6")) {
-    return {
-      bar: "bg-[#4b69ff]",
-      border: "hover:border-[#4b69ff]",
-      glow: "hover:shadow-[0_0_16px_rgba(75,105,255,0.25)]",
-      name: "text-[#5e7eff]",
-      label: "Mil-Spec Grade",
-      bgGlow: "rgba(75, 105, 255, 0.08)",
-    };
-  }
-  if (hex === "5e98d9") {
-    return {
-      bar: "bg-[#5e98d9]",
-      border: "hover:border-[#5e98d9]",
-      glow: "hover:shadow-[0_0_16px_rgba(94,152,217,0.25)]",
-      name: "text-[#5e98d9]",
-      label: "Industrial Grade",
-      bgGlow: "rgba(94, 152, 217, 0.08)",
-    };
-  }
+// Short wear labels for the small tiles.
+const WEAR_SHORT: Record<string, string> = {
+  "Factory New": "FN",
+  "Minimal Wear": "MW",
+  "Field-Tested": "FT",
+  "Well-Worn": "WW",
+  "Battle-Scarred": "BS",
+};
 
-  return {
-    bar: "bg-[#b0c3d9]",
-    border: "hover:border-[#b0c3d9]",
-    glow: "",
-    name: "text-[#b0c3d9]",
-    label: "Consumer Grade",
-    bgGlow: "rgba(176, 195, 217, 0.05)",
-  };
+export function shortWear(wear: string | null | undefined): string | null {
+  return wear ? (WEAR_SHORT[wear] ?? wear) : null;
+}
+
+// "StatTrak™ AK-47 | Slate (Field-Tested)" → { title: "Slate", subtitle: "StatTrak™ AK-47" }.
+// Items without "|" (medals, cases) keep their full name as the title.
+export function splitItemName(item: InventoryItem): { title: string; subtitle: string | null } {
+  const withoutWear = item.wear ? item.name.replace(` (${item.wear})`, "") : item.name;
+  const [first, ...rest] = withoutWear.split(" | ");
+  if (rest.length === 0) return { title: withoutWear, subtitle: null };
+  return { title: rest.join(" | "), subtitle: first };
+}
+
+export function isStatTrak(item: InventoryItem): boolean {
+  return item.quality === "StatTrak™" || (item.name || "").includes("StatTrak™");
+}
+
+export function isSouvenir(item: InventoryItem): boolean {
+  return item.quality === "Souvenir" || (item.name || "").startsWith("Souvenir");
 }
 
 export interface InventoryCategory {
@@ -120,34 +81,33 @@ const CATEGORY_DEFINITIONS: Omit<InventoryCategory, "count">[] = [
   { id: "smg", label: "SMGs", icon: Crosshair },
   { id: "heavy", label: "Shotguns & LMGs", icon: Crosshair },
   { id: "agent", label: "Agents", icon: UserCheck },
-  { id: "medal", label: "Service Medals", icon: Medal },
-  { id: "pin", label: "Collectible Pins", icon: Pin },
-  { id: "case", label: "Weapon Cases", icon: Package },
-  { id: "capsule", label: "Sticker Capsules", icon: Package },
+  { id: "medal", label: "Medals & Coins", icon: Medal },
+  { id: "pin", label: "Pins", icon: Pin },
+  { id: "case", label: "Cases", icon: Package },
+  { id: "capsule", label: "Capsules", icon: Package },
+  { id: "sticker", label: "Stickers", icon: Sticker },
   { id: "musickit", label: "Music Kits", icon: Disc },
   { id: "graffiti", label: "Graffiti", icon: Paintbrush },
-  { id: "utility", label: "Utilities & Charms", icon: Wrench },
+  { id: "utility", label: "Charms & Other", icon: Wrench },
 ];
 
 // Items with a type we don't list (e.g. "other") are counted under "utility".
+function categoryOf(item: InventoryItem): string {
+  const type = item.type || "other";
+  return CATEGORY_DEFINITIONS.some((c) => c.id === type && c.id !== "all") ? type : "utility";
+}
+
 export function buildInventoryCategories(items: InventoryItem[]): InventoryCategory[] {
   const counts: Record<string, number> = Object.fromEntries(CATEGORY_DEFINITIONS.map((c) => [c.id, 0]));
   counts.all = items.length;
-  for (const item of items) {
-    const type = item.type || "other";
-    if (type !== "all" && counts[type] !== undefined) counts[type]++;
-    else counts.utility++;
-  }
+  for (const item of items) counts[categoryOf(item)]++;
   return CATEGORY_DEFINITIONS.map((c) => ({ ...c, count: counts[c.id] }));
 }
 
-const RARITY_FILTER_HEXES: Record<string, string[]> = {
-  gold: ["ffd700", "e4ae39"],
-  covert: ["eb4b4b"],
-  classified: ["d32ce6"],
-  restricted: ["8847ff"],
-  milspec: ["4b69ff"],
-};
+// The rarity names present in this inventory, rarest first (items arrive sorted by rarity).
+export function rarityOptions(items: InventoryItem[]): string[] {
+  return [...new Set(items.map((item) => item.rarity).filter((r): r is string => Boolean(r)))];
+}
 
 export interface InventoryFilters {
   category: string;
@@ -156,14 +116,10 @@ export interface InventoryFilters {
   statTrakOnly: boolean;
 }
 
-export function isStatTrak(item: InventoryItem): boolean {
-  return (item.name || "").includes("StatTrak™");
-}
-
 export function filterInventory(items: InventoryItem[], filters: InventoryFilters): InventoryItem[] {
   const query = filters.search.trim().toLowerCase();
   return items.filter((item) => {
-    if (filters.category !== "all" && item.type !== filters.category) return false;
+    if (filters.category !== "all" && categoryOf(item) !== filters.category) return false;
 
     if (query) {
       const searchable = [item.name, item.wear, item.nametag].map((s) => (s || "").toLowerCase());
@@ -171,12 +127,7 @@ export function filterInventory(items: InventoryItem[], filters: InventoryFilter
     }
 
     if (filters.statTrakOnly && !isStatTrak(item)) return false;
-
-    const allowedHexes = RARITY_FILTER_HEXES[filters.rarity];
-    if (allowedHexes) {
-      const hex = (item.rarityColor || "").replace("#", "").toLowerCase();
-      if (!allowedHexes.includes(hex)) return false;
-    }
+    if (filters.rarity !== "all" && item.rarity !== filters.rarity) return false;
     return true;
   });
 }

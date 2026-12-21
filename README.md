@@ -111,7 +111,10 @@ components/            React components, grouped by feature
   ui/                  Shared building blocks (logo, background grid, Steam avatar, fallback image)
 lib/                   Logic shared by pages and API routes
   services/            Calls to Steam, FACEIT and Valve, plus database operations
+                       (e.g. playerAudit.ts builds the player page, friends.ts and inventory.ts the tabs)
   env.ts               The one place environment variables are read
+  site.ts              Site name and address (APP_URL lets a staging copy use its own address)
+  formatDate.ts        Match date formatting in the visitor's own time zone
   mongodb.ts           Shared MongoDB connection (retries after a failed connect)
   schemas.ts           zod validation schemas for every API input
   apiResponse.ts       Standard API responses ({ success, data | error }) and the safe error handler
@@ -124,8 +127,9 @@ workers/               Heroku background worker that talks to Valve's Game Coord
 scripts/               Env check, database index setup and a match-history poller
 public/                Static files: map images, rank and FACEIT badges, icons
 docs/screenshots/      Images used in this README
-tests/                 Unit tests (SteamID parsing, share codes, zod schemas, session cookie, compare logic)
-middleware.ts          Redirects cs2biotdata.me to www.cs2biotdata.me
+docs/IMPROVEMENT_LOG.md  What was improved after Phases 0–3, and why
+tests/                 Unit tests (SteamID parsing, share codes, zod schemas, session cookie, compare logic,
+                       FACEIT/friends/inventory/player services, site address)
 instrumentation.ts     Loads Sentry error monitoring on the server
 Procfile               Tells Heroku to run the web dyno and the worker dyno
 ```

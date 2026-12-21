@@ -36,10 +36,6 @@ async function init() {
     await db.collection("match_telemetry").createIndex({ matchId: 1, steamId64: 1 }, { unique: true });
     console.log("✓ Indexed 'match_telemetry' collection");
 
-    // 5. Global Leaderboards
-    await db.collection("leaderboards").createIndex({ season: 1, region: 1, rank: 1 });
-    console.log("✓ Indexed 'leaderboards' collection");
-
     console.log("\nDatabase schema & indexes successfully deployed to Atlas.");
   } catch (err) {
     console.error("Database Init Failed:", err);

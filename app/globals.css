@@ -20,6 +20,15 @@
   color-scheme: dark;
 }
 
+/* On laptop and desktop screens the site felt too large. Tailwind sizes (text, spacing,
+   widths) are in rem, so a 14px root font scales the whole site down by 12.5% at once.
+   Phones keep the normal 16px for readability. */
+@media (min-width: 1024px) {
+  html {
+    font-size: 87.5%;
+  }
+}
+
 body {
   background-color: #09090b;
   color: #fafafa;

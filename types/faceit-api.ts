@@ -11,6 +11,7 @@ export interface FaceitPlayerProfile {
   cover_image?: string;
   country?: string;
   faceit_url?: string;
+  activated_at?: string; // ISO date the FACEIT account was created
   membership_type?: string;
   settings?: { bio?: string };
   games?: {
@@ -21,6 +22,8 @@ export interface FaceitPlayerProfile {
 export interface FaceitStatsSegment {
   type?: string;
   label?: string;
+  // Map picture URL (segments of type "Map").
+  img_regular?: string;
   mode?: string;
   stats?: FaceitStatMap;
 }
@@ -54,9 +57,10 @@ export interface FaceitMatchStatsResponse {
   rounds?: { teams?: { players?: FaceitTeamPlayer[] }[] }[];
 }
 
-// One item of GET /players/<id>/games/cs2/stats (per-match stats, newest first)
+// One item of GET /players/<id>/games/cs2/stats (per-match stats, newest first).
+// Everything is inside "stats", e.g. "Match Id", "Map", "Result", "Score", "Kills",
+// "Headshots %", "Created At" (ISO string) and "Match Finished At" (a number: ms since 1970).
+// There is no per-match Elo in this endpoint.
 export interface FaceitGameStatsItem {
-  matchId?: string;
-  created_at?: number;
-  stats?: FaceitStatMap;
+  stats?: Record<string, string | number | undefined>;
 }

@@ -12,7 +12,7 @@ type ServerEnvName =
   | "ENCRYPTION_SECRET"
   | "SESSION_SECRET"
   | "CRON_SECRET"
-  | "NEXT_PUBLIC_APP_URL";
+  | "APP_URL";
 
 export function requireEnv(name: ServerEnvName): string {
   const value = process.env[name];

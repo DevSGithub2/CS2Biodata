@@ -240,3 +240,20 @@ export async function getPlayerExtraSteamTelemetry(steamId64: string, apiKey: st
     return { playtimeHours: null, friendsCount: null };
   }
 }
+
+/** The player's Steam level, or 0 when it is unknown (no key, private profile, Steam error). */
+export async function fetchSteamLevel(steamId64: string, apiKey: string | undefined): Promise<number> {
+  if (!apiKey) return 0;
+  try {
+    const res = await fetch(
+      `https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/?key=${apiKey}&steamid=${steamId64}`,
+      { next: { revalidate: 300 } }
+    );
+    if (!res.ok) return 0;
+    const json = await res.json();
+    return typeof json.response?.player_level === "number" ? json.response.player_level : 0;
+  } catch {
+    // The level is a nice-to-have; the profile still loads without it.
+    return 0;
+  }
+}
