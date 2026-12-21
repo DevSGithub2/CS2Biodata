@@ -17,7 +17,7 @@ A free Counter-Strike 2 player lookup. Paste a SteamID64, vanity name or Steam p
 - **FACEIT**: level, Elo, lifetime stats and recent matches.
 - **Compare two players** side by side (Premier, FACEIT, K/D, win rate, hours, recent form), with the better value marked in each row and a shareable `/compare?a=…&b=…` link.
 - **Inventory**: CS2 items with rarity filters, Steam Community Market price estimates and an item inspect view.
-- **Sign in with Steam** (OpenID). Signed-in users can sync their official match history.
+- **Sign in with Steam** (OpenID, verified with Steam). A popup from the Navbar, or the /sign-in page. Steam is the only sign-in; you type your Steam password on Steam's own page, never here.
 - **Clear states**: loading, "player not found", "Steam is down" (with retry) and a private-profile notice.
 - **Responsive and accessible**: tested at 360 / 768 / 1280 px, keyboard focus styles, labelled controls, and a focus-trapped modal that closes with Esc.
 
@@ -123,7 +123,8 @@ lib/                   Logic shared by pages and API routes
   rateLimit.ts         Per-IP rate limits (MongoDB, with an in-memory fallback)
   compareStats.ts      Pure "who is better" logic for the compare table
 types/                 Shared TypeScript types
-workers/               Heroku background worker that talks to Valve's Game Coordinator
+workers/               Heroku background worker for Valve's Game Coordinator (gc-worker.js) and its
+                       tested profile reader (gcProfile.js: Premier = rank type 11, commendations, level)
 scripts/               Env check, database index setup and a match-history poller
 public/                Static files: map images, rank and FACEIT badges, icons
 docs/screenshots/      Images used in this README
