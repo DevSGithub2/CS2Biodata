@@ -31,15 +31,15 @@ Say: *"Read CLAUDE.md, docs/SESSION_HANDOFF.md and docs/IMPROVEMENT_LOG.md, then
 | Friends | All ban types, online status, ban summary, filters, search, sort (step 17) |
 | FACEIT Intel | Correct score order, K/R label, lifetime ADR/wins/streaks/entry/flash, map performance cards, MVP and multi-kill highlights, Elo progress (step 18) |
 | Skill Groups | **FACEIT only**: rank card + level ladder, per-map wins/losses from FACEIT; Premier and Wingman cards removed (step 19) |
-| Valve Matches | Not improved yet |
-| Player header (hero) | Not improved yet |
+| Sign-in | **Steam only**; popup (shadcn Dialog) + 'open a profile' box; Better Auth removed (steps 21–24) |
+| Valve Matches + sync banner | **Hidden** via `SHOW_VALVE_MATCHES` in lib/features.ts (step 25) |
+| Player header | Real status, ban record, no fake values, one-row layout (step 26) |
 
 ## Waiting for Dev
 1. **Test and commit** each step. Commit messages are in `docs/IMPROVEMENT_LOG.md` under each step.
 2. **Delete the now-unused files?** `components/player/PremierSeasonsCard.tsx`, `WingmanCsgoCard.tsx`, `FaceitLevelCard.tsx` (unused after step 19).
-3. **Google sign-in:** Dev creates a Google OAuth client and puts `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`.
-   - Redirect URIs: `http://localhost:3000/api/auth/callback/google` and `https://www.cs2biotdata.me/api/auth/callback/google`.
-4. **Steam bot token:** run `npm run bot-token` again (it was rate-limited by Steam) and enter the newest email code. The bot account uses email Steam Guard.
+3. Sign-in is Steam only; Better Auth fully removed (step 24).
+4. **Steam bot token:** DONE (in .env.local, valid to 2027-07-20, login tested). Set it on Heroku + worker=1 at launch.
 5. Next screenshots / requests for other parts (Valve Matches tab, player header, home page…).
 
 ## Still to do (Claude)
@@ -56,8 +56,7 @@ Say: *"Read CLAUDE.md, docs/SESSION_HANDOFF.md and docs/IMPROVEMENT_LOG.md, then
    - `SESSION_SECRET`
    - `CRON_SECRET`
    - `STEAM_BOT_REFRESH_TOKEN`
-   - `BETTER_AUTH_URL=https://www.cs2biotdata.me` (currently the herokuapp URL)
-   - Google keys, if added
+   - Remove the unused `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
 3. Make sure there is no `APP_URL` var on live.
 4. Dev merges `polish` → `main`, then deploys.
 5. Scale the worker back to 1 (it's 0 now): `heroku ps:scale worker=1 -a cs2biodata-api`.

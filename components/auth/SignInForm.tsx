@@ -1,139 +1,67 @@
-"use client";
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
-import { EmailSignInSchema, EmailSignUpSchema, PASSWORD_MIN_LENGTH } from "@/lib/schemas";
+// Steam sign-in content (button + notes), used by the /sign-in page and the Navbar popup.
+// Steam is the only way to sign in (our own OpenID route, lib/session.ts).
+import React from "react";
+import Link from "next/link";
+import { ArrowRight, X } from "lucide-react";
+import { ProfileLookupForm } from "./ProfileLookupForm";
 
-type Mode = "sign-in" | "sign-up";
-
-const INPUT_CLASS =
-  "w-full bg-[#080d14] border border-cyan-950 text-gray-200 text-sm px-3 py-2 focus:outline-none focus:border-cyan-500/70 focus:ring-1 focus:ring-cyan-500/30 placeholder:text-gray-500";
-
-// Validates the form with the shared zod schemas, then calls Better Auth.
-// Returns an error message for the user, or null on success.
-async function submitEmailForm(mode: Mode, form: FormData): Promise<string | null> {
-  const values = Object.fromEntries(form);
-  if (mode === "sign-up") {
-    const parsed = EmailSignUpSchema.safeParse(values);
-    if (!parsed.success) return parsed.error.issues[0].message;
-    const { error } = await authClient.signUp.email(parsed.data);
-    return error ? (error.message ?? "Could not create the account. Please try again.") : null;
-  }
-
-  const parsed = EmailSignInSchema.safeParse(values);
-  if (!parsed.success) return parsed.error.issues[0].message;
-  const { error } = await authClient.signIn.email(parsed.data);
-  return error ? (error.message ?? "Could not sign in. Please try again.") : null;
+function SteamIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#04070a]" aria-hidden="true">
+      <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z" />
+    </svg>
+  );
 }
 
-export function SignInForm() {
-  const router = useRouter();
-  const [mode, setMode] = useState<Mode>("sign-in");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+export const SIGN_IN_SUBTITLE = "Use your Steam account. We never see your Steam password.";
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    try {
-      const message = await submitEmailForm(mode, new FormData(event.currentTarget));
-      if (message) {
-        setError(message);
-        return;
-      }
-      router.push("/");
-      router.refresh();
-    } catch {
-      setError("Could not reach the server. Check your connection and try again.");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  function switchMode(next: Mode) {
-    setMode(next);
-    setError(null);
-  }
-
+export function SteamSignInPanel() {
   return (
-    <div className="max-w-md space-y-8">
-      {/* Steam: a full page navigation, because the API route redirects to Steam. */}
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+    <>
+      {/* A full page navigation, because the API route redirects to Steam. */}
       <a
         href="/api/auth/steam/login"
-        className="flex w-full items-center justify-center gap-2 border border-sky-500/40 bg-[#1a243d] px-4 py-3 text-sm font-bold tracking-widest text-sky-300 transition hover:border-sky-400 hover:bg-sky-500/20"
+        className="mt-8 flex w-full items-center justify-center gap-3 rounded-lg bg-cyan-400 px-4 py-3.5 text-sm font-black text-[#04070a] shadow-[0_8px_24px_rgba(34,211,238,0.25)] transition hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200"
       >
-        SIGN IN WITH STEAM
+        <SteamIcon />
+        Continue with Steam
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </a>
 
-      <div className="flex items-center gap-3 text-xs text-gray-500" aria-hidden="true">
+      <div className="my-7 flex items-center gap-4 text-[11px] font-mono tracking-[0.2em] text-gray-500" aria-hidden="true">
         <span className="h-px flex-1 bg-white/10" />
-        OR USE EMAIL
+        OR
         <span className="h-px flex-1 bg-white/10" />
       </div>
 
-      <div role="tablist" aria-label="Email sign-in options" className="grid grid-cols-2 border border-cyan-950">
-        {(["sign-in", "sign-up"] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            role="tab"
-            aria-selected={mode === option}
-            onClick={() => switchMode(option)}
-            className={`py-2 text-xs font-bold uppercase tracking-wider transition ${
-              mode === option ? "bg-cyan-950/60 text-cyan-300" : "text-gray-400 hover:text-gray-200"
-            }`}
-          >
-            {option === "sign-in" ? "Sign in" : "Create account"}
-          </button>
-        ))}
+      <ProfileLookupForm />
+
+      <ul className="mt-7 space-y-2 border-t border-white/[0.08] pt-6 text-xs text-gray-400">
+        <li>• You sign in on Steam&apos;s own website, then come back here.</li>
+        <li>• We only receive your public SteamID, name and avatar.</li>
+        <li>• Signing in opens your own player profile with one click.</li>
+      </ul>
+    </>
+  );
+}
+
+// Full-page version for /sign-in (direct links, or when JavaScript is off).
+export function SignInForm() {
+  return (
+    <div className="relative w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#090b10]/95 p-6 sm:p-9 shadow-[0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur">
+      <Link
+        href="/"
+        aria-label="Close and go back to the home page"
+        className="absolute right-4 top-4 rounded-md p-1 text-gray-500 transition hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
+      >
+        <X className="h-5 w-5" />
+      </Link>
+
+      <div className="mt-2 text-center">
+        <h1 className="text-xl font-black tracking-wider text-white uppercase font-mono">Sign in</h1>
+        <p className="mt-2 text-sm text-gray-400">{SIGN_IN_SUBTITLE}</p>
       </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {mode === "sign-up" && (
-          <label className="block space-y-1">
-            <span className="text-xs text-gray-400">Display name</span>
-            <input name="name" type="text" autoComplete="nickname" required className={INPUT_CLASS} />
-          </label>
-        )}
-        <label className="block space-y-1">
-          <span className="text-xs text-gray-400">Email</span>
-          <input name="email" type="email" autoComplete="email" required className={INPUT_CLASS} />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-gray-400">Password</span>
-          <input
-            name="password"
-            type="password"
-            autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-            required
-            className={INPUT_CLASS}
-          />
-          {mode === "sign-up" && (
-            <span className="text-[11px] text-gray-500">At least {PASSWORD_MIN_LENGTH} characters.</span>
-          )}
-        </label>
-
-        {error && (
-          <p role="alert" className="border border-red-800/80 bg-red-950/50 px-3 py-2 text-xs text-red-300">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={pending}
-          className="w-full border border-cyan-500/50 bg-cyan-950/40 px-4 py-2.5 text-sm font-bold uppercase tracking-wider text-cyan-300 transition hover:border-cyan-400 hover:bg-cyan-900/40 disabled:cursor-wait disabled:opacity-60"
-        >
-          {pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
-        </button>
-      </form>
-
-      <p className="text-xs text-gray-500">
-        Email accounts can browse and compare players. Features tied to your own Steam account (like
-        syncing your match history) need Steam sign-in.
-      </p>
+      <SteamSignInPanel />
     </div>
   );
 }

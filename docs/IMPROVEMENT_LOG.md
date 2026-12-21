@@ -248,3 +248,54 @@ A "clean dark" redesign of the home page, Navbar and Footer was tried and fully 
 - Now unused (delete only with Dev's OK): `PremierSeasonsCard.tsx`, `WingmanCsgoCard.tsx`, `FaceitLevelCard.tsx`.
 - Checked: FACEIT's region/country ranking endpoint returns position 0 for tested players, so no rank position is shown.
 - **Commit:** `feat(skill-groups): show FACEIT rank and per-map wins from the FACEIT API`
+
+## Step 20: New sign-in page design (+ Google ready to switch on)
+- Dev sent a reference screenshot. Same layout, in our dark/cyan style: centered card with close (X), Sign In / Create Account tabs, "Continue with Steam" and "Continue with Google", "OR USE EMAIL" divider, labelled inputs, cyan Sign In button with arrow, "Don't have an account? Sign up".
+- Files: `app/sign-in/page.tsx` (own layout, no InfoPage), `components/auth/SignInForm.tsx`, new `components/auth/SocialSignInButtons.tsx` (Steam + Google icons).
+- Google: `lib/auth.ts` adds Better Auth's Google provider only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set (`isGoogleSignInConfigured` in `lib/env.ts`). Until then the button is disabled with "Soon". Added to `.env.example` and `npm run check-env`.
+- **Commit:** `feat(auth): redesign the sign-in page and prepare Google sign-in`
+
+## Step 21: Steam is the only sign-in (Dev's decision, replaces step 20's email/Google card)
+- `components/auth/SignInForm.tsx`: one card with close (X), "Sign in", a big "Continue with Steam" button and 3 short honest notes. Email form and Google button removed; `SocialSignInButtons.tsx` deleted (created in step 20, never committed).
+- Google setup from step 20 undone (`lib/auth.ts`, `lib/env.ts`, `.env.example`, `check-env`). Google Cloud project `cs2biodata-518407` exists but is not used (no keys needed).
+- Still in the code (waiting for Dev's OK to delete): Better Auth (`lib/auth.ts`, `lib/auth-client.ts`, `app/api/auth/[...all]/route.ts`, the email part of `session`/`signout` routes, email schemas + `tests/authSchemas.test.ts`, the `better-auth` package). Its API route still accepts email sign-ups even though no page links to it.
+- **Commit:** `feat(auth): make Steam the only sign-in option`
+
+## Step 22: shadcn Dialog: sign-in opens as a popup
+- Dev asked for a good-looking shadcn component; chose the Dialog for sign-in, in our cyan dark style.
+- New `components/ui/dialog.tsx`: the shadcn Dialog code, copied into the project (shadcn's way), on `@radix-ui/react-dialog` (already installed, **no new package**) and the existing `cn()` in `lib/utils.ts`. Restyled: dark card, cyan accent, mono title. Open animation in `app/globals.css` (off with reduced motion).
+- New `components/auth/SignInDialog.tsx`: Navbar "SIGN IN" is now a button that opens the popup over the current page. Esc / outside click / X close it; focus stays inside and returns to the button.
+- `SignInForm.tsx` split: `SteamSignInPanel` (button + notes) is shared by the popup and the `/sign-in` page (kept for direct links).
+- **Commit:** `feat(ui): add shadcn Dialog and open Steam sign-in as a popup`
+
+## Step 23: "Open a profile without signing in" box in the sign-in popup
+- Dev asked to "type with Steam user and id" in sign-in. A Steam username+password form on our site is not possible/safe (Steam only allows login on its own page; copying it looks like phishing). Dev chose a profile lookup box instead.
+- New `components/auth/ProfileLookupForm.tsx`: type a Steam username, SteamID64 or profile URL → opens `/player/<input>` (same as the search bar). It does **not** sign in, because typing an ID doesn't prove ownership. Shown under an "OR" divider in `SteamSignInPanel` (popup and /sign-in page).
+- Note: the running dev server didn't pick up new spacing classes (mt-7/my-7) until restart; the production build has them.
+- **Commit:** `feat(auth): let visitors open a profile by username or SteamID from the sign-in popup`
+
+## Step 24: Email sign-in system (Better Auth) removed (Dev approved)
+- Deleted: `lib/auth.ts`, `lib/auth-client.ts`, `app/api/auth/[...all]/route.ts`, `tests/authSchemas.test.ts`; npm package `better-auth` uninstalled.
+- `app/api/auth/session/route.ts` and `signout/route.ts`: Steam cookie only. `SessionUser` = `{ steamId, personaName, avatar? }` (types/api.ts); Navbar always links the user chip to their profile.
+- Removed email/password schemas (`lib/schemas.ts`), `BETTER_AUTH_*` from `lib/env.ts` and `.env.example`.
+- Checked on a production server: session → signed out, old `/api/auth/sign-up/email` → 404, sign-out → 303, Steam login → 307 to Steam. 101 tests (4 email-schema tests removed).
+- **Launch note:** `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` on Heroku are no longer needed (can be removed). The test DB may contain Better Auth collections (`user`, `session`, `account`, `verification`) from step 13: unused, safe to drop later.
+- **Commit:** `refactor(auth): remove email sign-in (Better Auth); Steam is the only sign-in`
+
+## Step 25: Valve Matches tab and Valve sync banner hidden (not deleted)
+- New `lib/features.ts` with `SHOW_VALVE_MATCHES = false`. When false: the "Valve Matches" tab is filtered out of `DossierTabs.tsx`, and `ValveAuthBanner` ("Official Valve CS2 Telemetry Sync") is not rendered on `app/player/[id]/page.tsx`.
+- All Valve code and API routes stay; set the flag to `true` to show both again (e.g. after the Steam bot token is set up).
+- **Commit:** `feat(player): hide Valve match history behind a feature flag`
+
+## Step 26: Player header: real status, real ban record, no fake/duplicate values
+- **Online status was fake:** the dot read `personaState`, which the profile lookup never sent, so everyone looked offline. `lib/services/steam.ts` now adds `status` (reuses `friendStatus` from the Friends tab) and `gameName`. The header shows a coloured dot + "Online" / "In game: X" / "Away" / "Offline" / "Private".
+- **Ban badge bug:** the header read `numberOfVACBans`, but the service sends `numberOfVacBans`, and economy (trade) bans and ban age were ignored. New "BAN RECORD" badge: "NO BANS", or e.g. "1 VAC · 2 GAME" + "last ban 20 yr ago" (`banSummary` in `HeroRankBadges.tsx`, tested in `tests/heroBans.test.ts`).
+- **Premier badge** only shows when there is a rating (it said "UNRANKED" for everyone because the Steam bot is off). FACEIT badge says "NO ACCOUNT" instead of "UNRANKED" when there's no FACEIT profile.
+- **Profile info card:** XP level and commendations (Steam bot data, always "—" and "0 0 0") hidden until real data exists; duplicate Steam level circle removed.
+- Removed the duplicate "Member since" badge (Registered is in the card; age is the YRS pill). "Steam.io Data" button renamed "Raw data" (it opens the raw JSON).
+- Layout: identity | profile info | badges in one row from 1280px (was a second row until 1536px, leaving empty space).
+- **Commit:** `feat(player): show real online status and ban record in the player header`
+
+## Note (2026-12-21): Steam bot refresh token created
+- Dev ran `npm run bot-token`; `STEAM_BOT_REFRESH_TOKEN` is in `.env.local` (valid until 2027-07-20). One-off login test succeeded without a Steam Guard code.
+- Still TODO at launch: set it on Heroku (`heroku config:set STEAM_BOT_REFRESH_TOKEN=... -a cs2biodata-api`, done by Dev) and scale `worker=1` after the merge. Not before: the live worker runs `main`, which may not read the token yet.

@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { SignInDialog } from "@/components/auth/SignInDialog";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, CheckCircle2 } from "lucide-react";
@@ -89,7 +90,7 @@ export function Navbar() {
             </div>
           </form>
 
-          {/* Signed-in user (Steam or email) or the Sign In link */}
+          {/* Signed-in Steam user, or the Sign In button */}
           {user ? (
             <div className="flex items-center gap-2">
               <UserChip user={user}>
@@ -121,12 +122,7 @@ export function Navbar() {
               </form>
             </div>
           ) : (
-            <Link
-              href="/sign-in"
-              className="flex items-center gap-2 rounded-lg bg-[#1a243d] border border-sky-500/30 px-3.5 py-1.5 text-xs font-bold text-sky-400 hover:bg-sky-500/20 hover:border-sky-400 transition cursor-pointer"
-            >
-              <span className="tracking-widest">SIGN IN</span>
-            </Link>
+            <SignInDialog />
           )}
         </div>
       </div>
@@ -137,9 +133,8 @@ export function Navbar() {
 const USER_CHIP_CLASS =
   "flex items-center gap-2.5 rounded-lg border border-cyan-500/30 bg-[#080d14] px-3 py-1.5 transition";
 
-// Steam users link to their own player page; email users have no SteamID, so a plain label.
+// Links the signed-in user to their own player page.
 function UserChip({ user, children }: { user: SessionUser; children: React.ReactNode }) {
-  if (!user.steamId) return <div className={USER_CHIP_CLASS}>{children}</div>;
   return (
     <Link href={`/player/${user.steamId}`} className={`${USER_CHIP_CLASS} hover:border-cyan-400 hover:bg-cyan-950/30`}>
       {children}

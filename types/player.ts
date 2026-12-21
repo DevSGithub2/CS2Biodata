@@ -1,3 +1,4 @@
+import type { FriendStatus } from "@/lib/services/friends";
 import type { FaceitMapStats } from "@/lib/services/faceit";
 
 // The player page data: the /api/player/audit response merged with /api/gc/player-rank.
@@ -13,6 +14,7 @@ export interface PlayerBans {
   communityBanned?: boolean;
   community_banned?: boolean;
   economyBan?: string;
+  daysSinceLastBan?: number;
 }
 
 export interface Commendations {
@@ -145,6 +147,8 @@ export interface SteamProfileData {
   timecreated?: number;
   personaState?: number;
   personastate?: number;
+  status?: FriendStatus;
+  gameName?: string | null;
   steamLevel?: number;
   level?: number;
   playerLevel?: number;

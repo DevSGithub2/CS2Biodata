@@ -16,34 +16,6 @@ export const CompareQuerySchema = z.object({
   b: PlayerLookupQuerySchema,
 });
 
-// Email + password sign-in (Better Auth). The same limits are passed to Better Auth in
-// lib/auth.ts, so the form and the server reject the same passwords.
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_MAX_LENGTH = 128;
-
-const EmailSchema = z
-  .string()
-  .trim()
-  .max(254, 'That email address is too long.')
-  .regex(z.regexes.email, 'Enter a valid email address.');
-
-export const EmailSignInSchema = z.object({
-  email: EmailSchema,
-  password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH, 'That password is too long.'),
-});
-
-export const EmailSignUpSchema = z.object({
-  name: z.string().trim().min(2, 'Name must be at least 2 characters.').max(32, 'Name can be at most 32 characters.'),
-  email: EmailSchema,
-  password: z
-    .string()
-    .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`)
-    .max(PASSWORD_MAX_LENGTH, 'That password is too long.'),
-});
-
-export type EmailSignInInput = z.infer<typeof EmailSignInSchema>;
-export type EmailSignUpInput = z.infer<typeof EmailSignUpSchema>;
-
 // Steam match history authentication code, e.g. "AAAA-AAAAA-AAAA".
 const AuthCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4}-[A-Z0-9]{5}-[A-Z0-9]{4}$/, 'Invalid authentication code format');
 // CS2 match share code, e.g. "CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx".

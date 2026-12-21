@@ -5,9 +5,10 @@ import Image from "next/image";
 import { getFaceitLevelFromElo, getPremierTier } from "@/lib/cs2-assets";
 import { getSteamLevelStyle } from "@/lib/utils/steamLevel";
 import Link from "next/link";
-import { ExternalLink, Calendar, Database, ArrowRightLeft } from "lucide-react";
+import { ExternalLink, Database, ArrowRightLeft } from "lucide-react";
 import { SteamTelemetryCard } from "@/components/player/SteamTelemetryCard";
-import { HeroRankBadges } from "@/components/player/HeroRankBadges";
+import { HeroRankBadges, type HeroSecurity } from "@/components/player/HeroRankBadges";
+import { STATUS_STYLES } from "@/components/player/friendsHelpers";
 import { RawDataDrawer } from "@/components/player/RawDataDrawer";
 import { steamIdToCsFriendCode } from "@/lib/steamFriendCode";
 import type { PlayerPageData } from "@/types/player";
@@ -34,12 +35,11 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
 
   const rawTime = steam?.timeCreated ?? steam?.timecreated ?? data?.timeCreated;
   const timeCreated = rawTime ? Number(rawTime) : null;
-  const createdDate = timeCreated
-    ? new Date(timeCreated * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric" })
-    : null;
 
-  const personaState = steam?.personaState ?? steam?.personastate ?? 0;
-  const isOnline = personaState > 0;
+  // Live Steam presence (online / in game / away / offline / private) from the profile lookup.
+  const status = steam?.status ?? "offline";
+  const statusStyle = STATUS_STYLES[status];
+  const presenceLabel = status === "in-game" && steam?.gameName ? `In game: ${steam.gameName}` : statusStyle.label;
 
   // Premier State
   const premierRating = Number(
@@ -53,12 +53,15 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
     0
   );
 
-  const rawCommends = data?.commendations || steam?.commendations || data?.gc?.commendations || {};
-  const normalizedCommendations = {
-    friendly: rawCommends.friendly ?? rawCommends.cmd_friendly ?? 0,
-    leader: rawCommends.leader ?? rawCommends.cmd_leader ?? 0,
-    teacher: rawCommends.teacher ?? rawCommends.cmd_teaching ?? 0,
-  };
+  // Commendations only exist when the Steam bot synced this player; otherwise they're hidden (not shown as 0).
+  const rawCommends = data?.commendations || steam?.commendations || data?.gc?.commendations;
+  const normalizedCommendations = rawCommends
+    ? {
+        friendly: rawCommends.friendly ?? rawCommends.cmd_friendly ?? 0,
+        leader: rawCommends.leader ?? rawCommends.cmd_leader ?? 0,
+        teacher: rawCommends.teacher ?? rawCommends.cmd_teaching ?? 0,
+      }
+    : null;
   const resolvedXpLevel = data?.playerLevel ?? data?.xpLevel ?? steam?.playerLevel ?? steam?.xpLevel ?? data?.cs2ProfileRank ?? null;
 
   const premierTier = getPremierTier(premierRating);
@@ -82,11 +85,15 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
   // FACEIT State
   const faceitElo = Number(faceit?.elo || data?.faceitElo || 0);
 
-  // Security / VAC State
-  const isVacBanned = bans?.vacBanned || bans?.vac_banned || bans?.numberOfVACBans > 0;
-  const isCommunityBanned = bans?.communityBanned || bans?.community_banned;
-  const isGameBanned = bans?.numberOfGameBans > 0;
-  const isCleanStanding = !isVacBanned && !isCommunityBanned && !isGameBanned;
+  // Ban record from Steam. The service sends numberOfVacBans; older data used numberOfVACBans.
+  const vacBans = Number(bans?.numberOfVacBans ?? bans?.numberOfVACBans ?? 0) || (bans?.vacBanned || bans?.vac_banned ? 1 : 0);
+  const security: HeroSecurity = {
+    vacBans,
+    gameBans: Number(bans?.numberOfGameBans ?? 0),
+    communityBanned: Boolean(bans?.communityBanned || bans?.community_banned),
+    economyBan: bans?.economyBan || "none",
+    daysSinceLastBan: bans?.daysSinceLastBan ?? null,
+  };
 
   const rawFaceitElo = Number(data?.faceit?.elo ?? data?.player?.faceit?.elo ?? 0);
   const rawFaceitLevel = data?.faceit?.skill_level ?? data?.faceit?.level ?? data?.player?.faceit?.skill_level ?? data?.player?.faceit?.level;
@@ -103,9 +110,9 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
         {/* Ambient background glow */}
         <div className="absolute top-0 right-1/4 w-96 h-32 bg-cyan-500/[0.04] blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col 2xl:flex-row items-center justify-between gap-6 w-full">
+        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6 w-full">
         {/* Left Cluster: Player Avatar & Identity + Profile Info Card */}
-        <div className="flex flex-col lg:flex-row items-center gap-6 lg:gap-8 w-full 2xl:w-auto">
+        <div className="flex flex-col lg:flex-row items-center gap-6 lg:gap-8 w-full xl:w-auto xl:flex-1 xl:justify-between">
           {/* Section 1: Left - Player Avatar & Personal Metadata */}
           <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full sm:w-auto">
             {/* Avatar with Status Indicator */}
@@ -119,10 +126,8 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
                   )}
                 </div>
                 <span
-                  className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[#040810] ${
-                    isOnline ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" : "bg-zinc-600"
-                  }`}
-                  title={isOnline ? "Online" : "Offline"}
+                  className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[#040810] ${statusStyle.dot}`}
+                  aria-hidden="true"
                 />
               </div>
 
@@ -165,10 +170,18 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
                 </span>
 
                 {accountAgeYears !== null && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-mono font-bold shadow-[0_0_10px_rgba(245,158,11,0.2)]">
+                  <span
+                    title="Steam account age"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-mono font-bold shadow-[0_0_10px_rgba(245,158,11,0.2)]"
+                  >
                     <span className="text-amber-400">★</span> {accountAgeYears} YRS
                   </span>
                 )}
+              </div>
+
+              <div className={`flex items-center gap-1.5 text-xs font-mono font-semibold ${statusStyle.text}`}>
+                <span className={`h-2 w-2 rounded-full ${statusStyle.dot}`} aria-hidden="true" />
+                <span className="truncate max-w-[260px]">{presenceLabel}</span>
               </div>
 
               {/* Original Buttons */}
@@ -179,7 +192,7 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
                   className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-semibold transition-all shadow-[0_0_10px_rgba(6,182,212,0.15)]"
                 >
                   <Database className="w-3.5 h-3.5" />
-                  <span>Steam.io Data</span>
+                  <span>Raw data</span>
                 </button>
 
                 <a
@@ -202,13 +215,6 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
                 </Link>
               </div>
 
-              {/* Member since Badge */}
-              {createdDate && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.12] text-xs font-mono text-zinc-200 shadow-sm w-fit">
-                  <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Member since <strong className="font-bold text-white tracking-wide">{createdDate}</strong></span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -218,7 +224,6 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
               steamId64={steamId64}
               friendCode={steamIdToCsFriendCode(steamId64)}
               vanityUrl={steam?.vanity || steam?.customURL || (profileUrl && profileUrl.includes("/id/") ? profileUrl.split("/id/")[1]?.replace(/\//g, "") : steam?.personaname)}
-              steamLevel={steamLevel}
               xpLevel={resolvedXpLevel}
               timeCreated={timeCreated}
               friendsCount={friendsCount}
@@ -235,7 +240,7 @@ export function DossierHero({ data }: { data: PlayerPageData }) {
             premierTier={premierTier}
             resolvedFaceitLevel={resolvedFaceitLevel}
             faceitElo={faceitElo}
-            isCleanStanding={isCleanStanding}
+            security={security}
           />
         </div>
       </div>

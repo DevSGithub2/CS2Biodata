@@ -9,11 +9,12 @@ import { SkillGroupsTab } from "@/components/player/SkillGroupsTab";
 import { OverviewTab } from "@/components/player/OverviewTab";
 import { InventoryTab } from "@/components/player/InventoryTab";
 import { ValveHistoryTab } from "@/components/player/ValveHistoryTab";
+import { SHOW_VALVE_MATCHES } from "@/lib/features";
 import { FriendsTab } from "@/components/player/FriendsTab";
 
 type TabKey = "overview" | "ranks" | "faceit" | "valve" | "inventory" | "friends";
 
-const TABS: { id: TabKey; label: string; icon: LucideIcon }[] = [
+const ALL_TABS: { id: TabKey; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: Activity },
   { id: "ranks", label: "Skill Groups", icon: Trophy },
   { id: "faceit", label: "FACEIT Intel", icon: Award },
@@ -21,6 +22,9 @@ const TABS: { id: TabKey; label: string; icon: LucideIcon }[] = [
   { id: "inventory", label: "Inventory", icon: Briefcase },
   { id: "friends", label: "Friends", icon: Users },
 ];
+
+// The Valve Matches tab is hidden while SHOW_VALVE_MATCHES is off (lib/features.ts).
+const TABS = ALL_TABS.filter((tab) => tab.id !== "valve" || SHOW_VALVE_MATCHES);
 
 // These tabs stay mounted (just hidden) after their first visit, so switching back
 // doesn't reload their data or reset filters. Overview mounts immediately because its

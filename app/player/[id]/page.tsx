@@ -9,6 +9,7 @@ import { DossierToolbar } from "@/components/player/DossierToolbar";
 import { DossierHero } from "@/components/player/DossierHero";
 import { DossierTabs } from "@/components/player/DossierTabs";
 import { ValveAuthBanner } from "@/components/player/ValveAuthBanner";
+import { SHOW_VALVE_MATCHES } from "@/lib/features";
 import {
   PlayerLoading,
   PlayerNotFound,
@@ -113,7 +114,9 @@ export default function PlayerDossierPage() {
 
             {/* Valve Match Auth & Sync Banner */}
             {/* The resolved SteamID64, not the URL text (which may be a vanity name or link) */}
-            <ValveAuthBanner currentProfileSteamId={data?.steam?.steamId64 || data?.steamId64} />
+            {SHOW_VALVE_MATCHES && (
+              <ValveAuthBanner currentProfileSteamId={data?.steam?.steamId64 || data?.steamId64} />
+            )}
 
             {/* Complete 6-Tab Modular Sub-System */}
             <DossierTabs data={data} />

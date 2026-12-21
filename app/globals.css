@@ -36,3 +36,17 @@ body {
   margin: 0;
   padding: 0;
 }
+
+/* Open animation for the shadcn Dialog (components/ui/dialog.tsx); off for users who prefer less motion. */
+@keyframes dialog-fade-in {
+  from { opacity: 0; }
+}
+@keyframes dialog-zoom-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+}
+.dialog-overlay[data-state="open"] { animation: dialog-fade-in 150ms ease-out; }
+.dialog-content[data-state="open"] { animation: dialog-zoom-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .dialog-overlay[data-state="open"],
+  .dialog-content[data-state="open"] { animation: none; }
+}

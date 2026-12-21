@@ -1,6 +1,7 @@
 import { requireEnv } from "@/lib/env";
 import type { PlayerSummary } from "@/types/cs2";
 import type { SteamFriendListEntry, SteamOwnedGame, SteamPlayerBans } from "@/types/steam-api";
+import { friendStatus } from "@/lib/services/friends";
 
 // Read per call so a missing key fails with a clear error at request time.
 function getSteamApiKey(): string {
@@ -116,6 +117,9 @@ export async function fetchSteamProfileAndBans(steamId64: string) {
     timeCreated: player.timecreated || null,
     // Steam uses 3 for "public"; anything else hides inventory, friends and playtime.
     isPublic: player.communityvisibilitystate === 3,
+    // Online / in game / away / offline (private profiles hide it), same rules as the Friends tab.
+    status: friendStatus(player),
+    gameName: player.gameextrainfo || null,
     bans: {
       vacBanned: isVacBanned,
       numberOfVacBans: numVacBans,

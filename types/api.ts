@@ -17,10 +17,9 @@ export interface ApiErrorResponse {
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
 
 // The logged-in user as returned by GET /api/auth/session (fields the UI reads).
-// Who is signed in, for the Navbar. Steam sign-in has a SteamID; email sign-in (Better Auth) doesn't.
+// Who is signed in, for the Navbar (Steam is the only sign-in).
 export interface SessionUser {
-  provider: "steam" | "email";
-  steamId?: string;
+  steamId: string;
   personaName: string;
   avatar?: string;
 }
