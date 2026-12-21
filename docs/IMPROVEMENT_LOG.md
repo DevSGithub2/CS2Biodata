@@ -330,3 +330,10 @@ A "clean dark" redesign of the home page, Navbar and Footer was tried and fully 
 ## Step 30: removed 3 unused cards
 Deleted `PremierSeasonsCard.tsx`, `WingmanCsgoCard.tsx`, `FaceitLevelCard.tsx` (nothing imported them since the FACEIT-only Skill Groups tab). Dev approved. tsc, lint, tests and build pass.
 Commit: `chore: remove three unused player cards`
+
+## LAUNCH (2026-12-21 ~15:27 IST)
+- Deployed `polish` (808ad9e) straight to the live Heroku app `cs2biodata-api` with `git push live polish:main` (Heroku release v131). GitHub `main` is NOT merged yet: Dev merges the polish pull request so the repo matches live.
+- Live smoke test: all pages/APIs 200, robots allows indexing, Steam login returns to www.cs2biotdata.me, forged callback rejected (auth_failed), old db-health route 404, no errors in logs.
+- Worker turned on (`heroku ps:scale worker=1`): bot logged on to Steam and connected to the Game Coordinator.
+- Rollback: `heroku rollback v130 -a cs2biodata-api` (v130 = old code + all current settings). Not v120.
+- Todo after launch: Dev merges polish -> main on GitHub; remove unused BETTER_AUTH_* from live; add a friend-and-check of the bot (add the bot, wait ~10s, reload the player page); rotate old keys that were public on GitHub.
