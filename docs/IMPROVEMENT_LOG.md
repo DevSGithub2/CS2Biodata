@@ -326,3 +326,7 @@ A "clean dark" redesign of the home page, Navbar and Footer was tried and fully 
 - **Bug caught only on Heroku:** the Steam sign-in sent Steam `https://localhost:<port>` as the return address. Behind Heroku's router, Next.js sees the dyno's own address (`localhost:<port>`), so `getAppBaseUrl(req.nextUrl)` thought it was local development. The old live code avoided it by reading the Host header. It would have broken sign-in on the live site after the merge.
 - **Fix:** `getAppBaseUrl(hostHeader)` in `lib/site.ts` now uses the Host header the browser sent; login, callback and signout pass `req.headers.get("host")`. Test added for the Heroku case (111 tests pass).
 - **Commit:** `fix(auth): use the Host header to detect local dev, not Heroku's internal address`
+
+## Step 30: removed 3 unused cards
+Deleted `PremierSeasonsCard.tsx`, `WingmanCsgoCard.tsx`, `FaceitLevelCard.tsx` (nothing imported them since the FACEIT-only Skill Groups tab). Dev approved. tsc, lint, tests and build pass.
+Commit: `chore: remove three unused player cards`
