@@ -75,4 +75,4 @@ Say: *"Read CLAUDE.md, docs/SESSION_HANDOFF.md and docs/IMPROVEMENT_LOG.md, then
 - Live `cs2biodata-api` is still the old code (main `ee9ab9a`), worker off. Settings already on live: SESSION_SECRET, CRON_SECRET, STEAM_BOT_REFRESH_TOKEN.
 - TEMP: Atlas TEST project has `0.0.0.0/0` for staging. Delete it after testing (keep Dev's own IP row).
 - Launch order (Dev does the merge): merge `polish` into `main` -> deploy `main` to `cs2biodata-api` (check the Deploy tab for auto-deploy, else `git push heroku main`) -> smoke test -> `heroku ps:scale worker=1 -a cs2biodata-api` -> remove unused BETTER_AUTH_* vars.
-- LIVE since 2026-12-21 (release v131), worker on, BETTER_AUTH_* removed from live. Undo: `heroku rollback v130 -a cs2biodata-api` (old code, current settings; NOT v120: dead Steam key).
+- LIVE since 2026-12-21 (release v131; latest v134 = Sentry fix), worker on, BETTER_AUTH_* removed from live. Undo: `heroku rollback v133 -a cs2biodata-api` undoes only the Sentry fix; `v130` = pre-polish code with current settings. NOT v120 (dead Steam key).
