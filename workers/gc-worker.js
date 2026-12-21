@@ -1,16 +1,24 @@
+// Heroku worker: the Steam "GC bot". Players add the bot as a friend; it reads their CS2 profile
+// from the Game Coordinator (GC), saves Premier rating, commendations and level to MongoDB
+// (player_ranks), then unfriends them. It also looks up Valve match share codes.
+// Reads MONGODB_URI and STEAM_BOT_REFRESH_TOKEN (or STEAM_BOT_USERNAME + STEAM_BOT_PASSWORD).
 require("dotenv").config({ path: ".env.local" });
 require("dotenv").config();
 const { MongoClient } = require("mongodb");
 const SteamUser = require("steam-user");
 const GlobalOffensive = require("globaloffensive");
 const { decodeMatchShareCode } = require("csgo-sharecode");
+const { accountIdToSteamId64, buildRankRecord } = require("./gcProfile");
 
 const uri = process.env.MONGODB_URI;
 const accountName = process.env.STEAM_BOT_USERNAME;
 const password = process.env.STEAM_BOT_PASSWORD;
-// The bot account uses the Steam Guard mobile app, which a server can't answer. A refresh token
+// The bot account uses Steam Guard, which a server can't answer. A refresh token
 // (made once with `npm run bot-token`, valid ~200 days) logs in without a code; password is the fallback.
 const refreshToken = process.env.STEAM_BOT_REFRESH_TOKEN;
+
+const UNFRIEND_AFTER_MS = 8000;
+const MATCH_POLL_INTERVAL_MS = 15000;
 
 if (!uri || !(refreshToken || (accountName && password))) {
   console.log("[GC Worker] Bot credentials or MONGODB_URI missing. Worker idling in polling mode.");
@@ -20,19 +28,28 @@ if (!uri || !(refreshToken || (accountName && password))) {
 
 const client = new SteamUser();
 const csgo = new GlobalOffensive(client);
-let mongoClient;
-let db;
+
+// The database connection and the match poller are created once. The GC can disconnect and
+// reconnect many times; without these guards every reconnect opened another connection and timer.
+let dbPromise = null;
+let matchPollerStarted = false;
+// Friends whose profile could not be requested yet because the GC session was not ready.
+const waitingForGc = new Set();
+
+function getDb() {
+  dbPromise ??= new MongoClient(uri).connect().then((mongo) => mongo.db("cs2biodata"));
+  // A failed connection must not be remembered forever, or the bot could never save again.
+  dbPromise.catch(() => { dbPromise = null; });
+  return dbPromise;
+}
 
 client.on("error", (err) => {
   console.error("[GC Worker] Steam error:", err.message);
 });
 
-client.on("steamGuard", (domain, _callback) => {
-  // The bot can't type a Steam Guard code, so it only logs the request; _callback stays unused.
-  console.error(
-    "[GC Worker] Steam Guard code required" + (domain ? ` (email at ${domain})` : " (mobile app)") +
-      ". Set STEAM_BOT_REFRESH_TOKEN (run `npm run bot-token` locally) so the bot can log in without a code."
-  );
+client.on("steamGuard", () => {
+  // The bot can't type a Steam Guard code, so it only logs the request.
+  console.error("[GC Worker] Steam Guard code required. Set STEAM_BOT_REFRESH_TOKEN (run `npm run bot-token` locally).");
 });
 
 client.logOn(refreshToken ? { refreshToken } : { accountName, password });
@@ -43,153 +60,95 @@ client.on("loggedOn", () => {
   client.gamesPlayed([730]);
 });
 
+function acceptInvite(steamId) {
+  client.addFriend(steamId, (err) => {
+    if (err) console.error(`[GC Worker] Failed to accept ${steamId}:`, err.message);
+  });
+}
+
+// Invites sent while the bot was offline only show up in the friends list.
 function sweepPendingInvites() {
   if (!client.myFriends) return;
-  console.log("[GC Worker] Scanning friends cache for pending invites...");
-  for (const [sid, relationship] of Object.entries(client.myFriends)) {
-    if (relationship === SteamUser.EFriendRelationship.RequestRecipient || relationship === 2) {
-      console.log(`🤝 [GC Worker] Auto-accepting backlogged invite from: ${sid}`);
-      client.addFriend(sid, (err) => {
-        if (err) console.error(`[GC Worker] Failed to accept ${sid}:`, err.message);
-      });
-    }
+  for (const [steamId, relationship] of Object.entries(client.myFriends)) {
+    if (relationship === SteamUser.EFriendRelationship.RequestRecipient) acceptInvite(steamId);
   }
 }
 
-client.on("friendsList", () => {
-  console.log("[GC Worker] Friends list cached.");
-  sweepPendingInvites();
-});
+client.on("friendsList", sweepPendingInvites);
 
-async function handleProfileData(steamId64, profile) {
+async function saveProfile(steamId64, profile) {
   if (!profile) return;
   try {
-    const rankings = profile.rankings || [];
-    const premierEntry = rankings.find((r) => r.rank_type_id === 6 || r.rank_type_id === 2 || r.score > 0) || profile.ranking;
-    const score = Number(premierEntry?.score ?? premierEntry?.rank_id ?? 0);
-
-    console.log(`[GC Worker] Extracted Premier Score: ${score} for ${steamId64}`);
-
-    if (db && score > 0) {
-      await db.collection("dossiers").updateMany(
-        {
-          $or: [
-            { steamId64 },
-            { steamId: steamId64 },
-            { "identifiers.steamID64": steamId64 },
-            { "steam.identifiers.steamID64": steamId64 }
-          ]
-        },
-        {
-          $set: {
-            premierRating: score,
-            premier_rank: score,
-            "premier.rating": score,
-            "premier.score": score,
-            "premier.activeSeason.rating": score,
-            rankings: rankings,
-            updatedAt: new Date()
-          }
-        }
-      );
-
-      await db.collection("player_ranks").updateOne(
-        { $or: [{ steamId64 }, { steamId: steamId64 }] },
-        {
-          $set: {
-            steamId: steamId64,
-            steamId64,
-            premierRating: score,
-            score: score,
-            rankings: rankings,
-            premier: {
-              activeSeason: { rating: score, wins: premierEntry?.wins || 0 },
-              seasons: []
-            },
-            updatedAt: new Date()
-          }
-        },
-        { upsert: true }
-      );
-
-      console.log(`💾 [GC Worker] Successfully saved Premier rating (${score}) to dossiers & player_ranks for ${steamId64}`);
-    }
+    const record = buildRankRecord(steamId64, profile);
+    const db = await getDb();
+    await db.collection("player_ranks").updateOne({ steamId64 }, { $set: record }, { upsert: true });
+    console.log(`[GC Worker] Saved profile for ${steamId64}: Premier ${record.premierRating}, ${record.premierWins} wins`);
   } catch (err) {
     console.error(`[GC Worker] Failed saving profile data for ${steamId64}:`, err.message);
   }
 }
 
-// Event-based profile telemetry listener
+function requestProfile(steamId64) {
+  try {
+    csgo.requestPlayersProfile(steamId64, (profile) => saveProfile(steamId64, profile));
+  } catch (err) {
+    console.error(`[GC Worker] Failed to request the GC profile for ${steamId64}:`, err.message);
+  }
+}
+
+// Profiles can also arrive as events, not only through the request callback.
 csgo.on("playersProfile", (profile) => {
-  if (!profile || !profile.account_id) return;
-  const steamId64 = (BigInt(profile.account_id) + 76561197960265728n).toString();
-  console.log(`[GC Worker] Event playersProfile received for ${steamId64}`);
-  handleProfileData(steamId64, profile);
+  if (!profile?.account_id) return;
+  saveProfile(accountIdToSteamId64(profile.account_id), profile);
 });
 
-// Real-time friend relationship handler
-client.on("friendRelationship", async (steamID, relationship) => {
-  const sid64 = typeof steamID.getSteamID64 === "function" ? steamID.getSteamID64() : steamID.toString();
+client.on("friendRelationship", (steamID, relationship) => {
+  const steamId64 = typeof steamID.getSteamID64 === "function" ? steamID.getSteamID64() : String(steamID);
 
-  if (relationship === SteamUser.EFriendRelationship.RequestRecipient || relationship === 2) {
-    console.log(`🤝 [GC Worker] Incoming friend invite detected from: ${sid64}. Accepting...`);
-    client.addFriend(steamID, (err) => {
-      if (err) console.error(`[GC Worker] Add friend error for ${sid64}:`, err.message);
-    });
+  if (relationship === SteamUser.EFriendRelationship.RequestRecipient) {
+    console.log(`[GC Worker] Incoming friend invite from ${steamId64}. Accepting...`);
+    acceptInvite(steamID);
   }
 
-  if (relationship === SteamUser.EFriendRelationship.Friend || relationship === 3) {
-    console.log(`✅ [GC Worker] Friendship active with ${sid64}. Requesting CS2 profile...`);
-
-    if (csgo.haveGCSession) {
-      try {
-        csgo.requestPlayersProfile(sid64, (profile) => {
-          console.log(`[GC Worker] Callback playersProfile received for ${sid64}`);
-          handleProfileData(sid64, profile);
-        });
-      } catch (err) {
-        console.error(`[GC Worker] Failed to dispatch GC profile request for ${sid64}:`, err.message);
-      }
-    }
+  if (relationship === SteamUser.EFriendRelationship.Friend) {
+    console.log(`[GC Worker] Friendship active with ${steamId64}. Requesting CS2 profile...`);
+    if (csgo.haveGCSession) requestProfile(steamId64);
+    else waitingForGc.add(steamId64);
 
     setTimeout(() => {
       client.removeFriend(steamID);
-      console.log(`🧹 [GC Worker] Auto-unfriended ${sid64} after profile telemetry sync.`);
-    }, 8000);
+      waitingForGc.delete(steamId64);
+      console.log(`[GC Worker] Unfriended ${steamId64} after the profile sync.`);
+    }, UNFRIEND_AFTER_MS);
   }
 });
 
-csgo.on("connectedToGC", async () => {
+csgo.on("connectedToGC", () => {
   console.log("[GC Worker] Connected to CS2 Game Coordinator!");
   sweepPendingInvites();
-  try {
-    mongoClient = new MongoClient(uri);
-    await mongoClient.connect();
-    db = mongoClient.db("cs2biodata");
-    pollUnprocessedMatches();
-  } catch (err) {
-    console.error("[GC Worker] DB Connection error:", err.message);
-  }
+  for (const steamId64 of waitingForGc) requestProfile(steamId64);
+  waitingForGc.clear();
+  startMatchPoller();
 });
 
-async function pollUnprocessedMatches() {
+// Looks for saved Valve match share codes that have no demo link yet and asks the GC about them.
+function startMatchPoller() {
+  if (matchPollerStarted) return;
+  matchPollerStarted = true;
   setInterval(async () => {
     try {
-      if (!db || !csgo.haveGCSession) return;
+      if (!csgo.haveGCSession) return;
+      const db = await getDb();
+      const match = await db.collection("valvematches").findOne({ demoUrl: { $exists: false } });
+      if (!match) return;
 
-      const matchToInspect = await db.collection("valvematches").findOne({
-        demoUrl: { $exists: false }
-      });
-
-      if (!matchToInspect) return;
-
-      console.log(`[GC Worker] Inspecting share code: ${matchToInspect.shareCode}`);
-      const decoded = decodeMatchShareCode(matchToInspect.shareCode);
+      console.log(`[GC Worker] Inspecting share code: ${match.shareCode}`);
+      const decoded = decodeMatchShareCode(match.shareCode);
       csgo.requestGame(decoded.matchId, decoded.outcomeId || decoded.reservationId, decoded.tvPort || decoded.token);
     } catch (err) {
       console.error("[GC Worker] Error in match queue polling:", err.message);
     }
-  }, 15000);
+  }, MATCH_POLL_INTERVAL_MS);
 }
 
 csgo.on("matchList", async (matches) => {
@@ -198,14 +157,10 @@ csgo.on("matchList", async (matches) => {
   console.log(`[GC Worker] Match telemetry received for Match ID: ${match.matchid}`);
 
   try {
+    const db = await getDb();
     await db.collection("valvematches").updateOne(
       { matchId: { $regex: match.matchid.toString() } },
-      {
-        $set: {
-          demoUrl: match.roundstats_legacy?.map || `valve_demo_${match.matchid}`,
-          updatedAt: new Date()
-        }
-      }
+      { $set: { demoUrl: match.roundstats_legacy?.map || `valve_demo_${match.matchid}`, updatedAt: new Date() } }
     );
   } catch (err) {
     console.error("[GC Worker] Error saving GC match details:", err.message);

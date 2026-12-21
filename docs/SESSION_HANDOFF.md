@@ -57,6 +57,7 @@ Say: *"Read CLAUDE.md, docs/SESSION_HANDOFF.md and docs/IMPROVEMENT_LOG.md, then
    - `CRON_SECRET`
    - `STEAM_BOT_REFRESH_TOKEN`
    - Remove the unused `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
+   - DONE 2026-12-21: SESSION_SECRET, CRON_SECRET, STEAM_BOT_REFRESH_TOKEN are already on live Heroku (v127-v129)
 3. Make sure there is no `APP_URL` var on live.
 4. Dev merges `polish` → `main`, then deploys.
 5. Scale the worker back to 1 (it's 0 now): `heroku ps:scale worker=1 -a cs2biodata-api`.

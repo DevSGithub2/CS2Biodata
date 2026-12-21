@@ -299,3 +299,23 @@ A "clean dark" redesign of the home page, Navbar and Footer was tried and fully 
 ## Note (2026-12-21): Steam bot refresh token created
 - Dev ran `npm run bot-token`; `STEAM_BOT_REFRESH_TOKEN` is in `.env.local` (valid until 2027-07-20). One-off login test succeeded without a Steam Guard code.
 - Still TODO at launch: set it on Heroku (`heroku config:set STEAM_BOT_REFRESH_TOKEN=... -a cs2biodata-api`, done by Dev) and scale `worker=1` after the merge. Not before: the live worker runs `main`, which may not read the token yet.
+
+## Step 27: header + Overview redesign: tried and reverted (2026-12-21)
+- Dev asked to go back to the previous design, so nothing from step 27 is in the code (last commit `3513c1d` = step 26 look).
+- The work is kept in a git stash named "step 27: header + Overview design upgrade (reverted at Dev's request)". Bring it back with `git stash pop`, or throw it away with `git stash drop`.
+- What it contained: bigger header with 4 big stat tiles, a font-ui sans font, an Overview with FACEIT hero + recent matches + top maps + account standing (no extra request), a trust-score fix for game bans, a vanity-name fix, and the Steam bot toolbar hidden with SHOW_VALVE_MATCHES.
+
+## Note (2026-12-21 14:42 IST): 3 settings added to the LIVE Heroku app (releases v127-v129)
+- Added `SESSION_SECRET` (new random, 64 chars), `CRON_SECRET` (new random, 43 chars) and `STEAM_BOT_REFRESH_TOKEN` (same as `.env.local`) to `cs2biodata-api`. Values were never printed.
+- The live code (v120 = main `ee9ab9a`) ignores all three, so visitors see no change; web restarted once (a few seconds). Live pages and APIs checked: all 200.
+- Worker is still off (scale to 1 only after the code is merged AND the Premier fix is done).
+- Rollback target if a deploy goes wrong: `heroku rollback v129 -a cs2biodata-api` (old code + all these settings). Do NOT roll back to v120 (old dead Steam key).
+- Still not on live: the new code itself (polish is not merged), and the bot's Premier bug is not fixed yet.
+
+## Step 28: GC bot fixed (Premier, commendations, level) + reconnect bug
+- **Bug:** the worker looked for Premier in rank types 6 and 2, but the GC sends Premier as **type 11** (rank_id = CS Rating) and Wingman as type 7 (found by asking the bot for Dev's real profile: 21,069 rating, 56 wins). So it saved nothing and every player showed "UNRANKED". The type comment in `types/gc.ts` had the same wrong ids.
+- **New `workers/gcProfile.js`** (pure, tested in `tests/gcProfile.test.ts` with the real GC numbers): `readPremier`, `readWingman`, `readCommendations`, `buildRankRecord`. Also saves commendations (friendly/teaching/leader), CS2 player level, Wingman wins, and records players with no Premier rating (before: skipped).
+- **`workers/gc-worker.js` rewritten (213 -> ~150 lines):** one database connection and one match poller for the whole run (each GC reconnect used to open another of both); a friend whose profile is requested before the GC session is ready is queued instead of silently skipped; the premier "dossiers" duplicate write is gone.
+- `types/gc.ts` and `lib/services/playerRanks.ts` use type 11 and the new fields.
+- **Verified end to end** with a one-off script against the TEST database only: bot login -> GC profile -> record -> `/api/gc/player-rank` -> player page shows Premier 21,069, XP level 5, commendations. The worker itself was not run.
+- **Commit:** `fix(gc-bot): read Premier from rank type 11, save commendations and level, stop duplicate connections`

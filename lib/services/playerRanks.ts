@@ -24,9 +24,9 @@ export async function findStoredPlayerRank(steamId64: string): Promise<PlayerRan
     })) as StoredDossier | null;
 
     if (dossier) {
-      // Look for rank_type_id: 6 (Premier) inside protobuf rankings array if present
+      // Premier is rank_type_id 11 in the GC's rankings array (6 and 2 are what older code looked for).
       const premierRanking = Array.isArray(dossier.rankings)
-        ? dossier.rankings.find((r) => r.rank_type_id === 6 || r.rank_type_id === 2)
+        ? dossier.rankings.find((r) => r.rank_type_id === 11 || r.rank_type_id === 6 || r.rank_type_id === 2)
         : null;
 
       const rating = Number(
