@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
   const limited = await rateLimit(req, "auth");
   if (limited) return limited;
 
-  const baseUrl = getAppBaseUrl(req.nextUrl);
+  const baseUrl = getAppBaseUrl(req.headers.get("host"));
   // getAppBaseUrl only returns something other than the public site on localhost.
   const isLocal = baseUrl !== SITE_URL;
 

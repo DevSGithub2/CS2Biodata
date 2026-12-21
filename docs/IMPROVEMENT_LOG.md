@@ -319,3 +319,10 @@ A "clean dark" redesign of the home page, Navbar and Footer was tried and fully 
 - `types/gc.ts` and `lib/services/playerRanks.ts` use type 11 and the new fields.
 - **Verified end to end** with a one-off script against the TEST database only: bot login -> GC profile -> record -> `/api/gc/player-rank` -> player page shows Premier 21,069, XP level 5, commendations. The worker itself was not run.
 - **Commit:** `fix(gc-bot): read Premier from rank type 11, save commendations and level, stop duplicate connections`
+
+## Step 29: staging deploy + a sign-in bug it caught
+- Pushed `polish` to the staging app `your-app-name` (never the live app). Settings: Steam/FACEIT keys, TEST database, new SESSION_SECRET/CRON_SECRET, APP_URL. No bot settings, no worker. robots.txt blocks search engines. Needed `0.0.0.0/0` on the Atlas TEST project (TEMPORARY: delete it after testing).
+- Staging results: home, About, Sign-in, player page, Compare, FACEIT, friends, inventory all 200; the bot's Premier 21,069, XP level 5 and commendations come from the database and show in the header.
+- **Bug caught only on Heroku:** the Steam sign-in sent Steam `https://localhost:<port>` as the return address. Behind Heroku's router, Next.js sees the dyno's own address (`localhost:<port>`), so `getAppBaseUrl(req.nextUrl)` thought it was local development. The old live code avoided it by reading the Host header. It would have broken sign-in on the live site after the merge.
+- **Fix:** `getAppBaseUrl(hostHeader)` in `lib/site.ts` now uses the Host header the browser sent; login, callback and signout pass `req.headers.get("host")`. Test added for the Heroku case (111 tests pass).
+- **Commit:** `fix(auth): use the Host header to detect local dev, not Heroku's internal address`

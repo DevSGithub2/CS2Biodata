@@ -19,8 +19,11 @@ export const SOURCE_REPO_URL = "https://github.com/DevSGithub2/CS2Biodata";
 export const CONTACT_URL = `${SOURCE_REPO_URL}/issues`;
 
 // Base URL for links that must come back to this app (e.g. the Steam login callback):
-// the local dev server when running on localhost, otherwise this app's public address.
-export function getAppBaseUrl(requestUrl: URL): string {
-  const isLocal = requestUrl.hostname === "localhost" || requestUrl.hostname === "127.0.0.1";
-  return isLocal ? requestUrl.origin : SITE_URL;
+// the local dev server when the browser asked for localhost, otherwise this app's public address.
+// It takes the Host header the browser sent, not req.nextUrl: behind Heroku's router Next.js sees
+// the dyno's own address (localhost:<port>), which would wrongly look like local development.
+export function getAppBaseUrl(hostHeader: string | null): string {
+  const hostname = (hostHeader ?? "").split(":")[0];
+  const isLocal = hostname === "localhost" || hostname === "127.0.0.1";
+  return isLocal ? `http://${hostHeader}` : SITE_URL;
 }

@@ -8,5 +8,5 @@ import { getAppBaseUrl } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  return NextResponse.redirect(buildSteamLoginUrl(getAppBaseUrl(req.nextUrl)));
+  return NextResponse.redirect(buildSteamLoginUrl(getAppBaseUrl(req.headers.get("host"))));
 }

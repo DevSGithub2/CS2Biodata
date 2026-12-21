@@ -8,7 +8,7 @@ import { getAppBaseUrl, SITE_URL } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const baseUrl = getAppBaseUrl(req.nextUrl);
+  const baseUrl = getAppBaseUrl(req.headers.get("host"));
 
   // 303 makes the browser follow the redirect with GET instead of re-sending the POST.
   const response = NextResponse.redirect(new URL("/", baseUrl), 303);

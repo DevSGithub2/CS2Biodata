@@ -37,7 +37,7 @@ describe("site address (APP_URL)", () => {
     const { site, session } = await loadWithAppUrl("https://cs2biodata-staging.herokuapp.com/");
     expect(site.SITE_URL).toBe("https://cs2biodata-staging.herokuapp.com");
     expect(site.IS_PRODUCTION_SITE).toBe(false);
-    expect(site.getAppBaseUrl(new URL("https://cs2biodata-staging.herokuapp.com/x"))).toBe(
+    expect(site.getAppBaseUrl("cs2biodata-staging.herokuapp.com")).toBe(
       "https://cs2biodata-staging.herokuapp.com"
     );
     expect(sessionCookieDomain(session, false)).toBeUndefined();
@@ -45,9 +45,16 @@ describe("site address (APP_URL)", () => {
 
   it("still uses the dev server address on localhost", async () => {
     const { site, session } = await loadWithAppUrl(undefined);
-    expect(site.getAppBaseUrl(new URL("http://localhost:3000/api/auth/steam/login"))).toBe(
+    expect(site.getAppBaseUrl("localhost:3000")).toBe(
       "http://localhost:3000"
     );
     expect(sessionCookieDomain(session, true)).toBeUndefined();
+  });
+
+  it("does not mistake Heroku's internal address for local development", async () => {
+    // The browser's Host header is the public domain; localhost:<port> only appears in req.nextUrl.
+    const { site } = await loadWithAppUrl(undefined);
+    expect(site.getAppBaseUrl("www.cs2biotdata.me")).toBe("https://www.cs2biotdata.me");
+    expect(site.getAppBaseUrl(null)).toBe("https://www.cs2biotdata.me");
   });
 });
