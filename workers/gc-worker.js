@@ -35,6 +35,8 @@ let dbPromise = null;
 let matchPollerStarted = false;
 // Friends whose profile could not be requested yet because the GC session was not ready.
 const waitingForGc = new Set();
+// Friends being synced right now, so the same player is never synced twice at once.
+const syncing = new Set();
 
 function getDb() {
   dbPromise ??= new MongoClient(uri).connect().then((mongo) => mongo.db("cs2biodata"));
@@ -110,24 +112,40 @@ client.on("friendRelationship", (steamID, relationship) => {
     acceptInvite(steamID);
   }
 
-  if (relationship === SteamUser.EFriendRelationship.Friend) {
-    console.log(`[GC Worker] Friendship active with ${steamId64}. Requesting CS2 profile...`);
-    if (csgo.haveGCSession) requestProfile(steamId64);
-    else waitingForGc.add(steamId64);
-
-    setTimeout(() => {
-      client.removeFriend(steamID);
-      waitingForGc.delete(steamId64);
-      console.log(`[GC Worker] Unfriended ${steamId64} after the profile sync.`);
-    }, UNFRIEND_AFTER_MS);
-  }
+  if (relationship === SteamUser.EFriendRelationship.Friend) syncFriend(steamId64);
 });
+
+// Reads a friend's CS2 profile, then unfriends them (the bot only keeps a friend long enough to sync).
+function syncFriend(steamId64) {
+  if (syncing.has(steamId64)) return;
+  syncing.add(steamId64);
+  console.log(`[GC Worker] Friendship active with ${steamId64}. Requesting CS2 profile...`);
+  if (csgo.haveGCSession) requestProfile(steamId64);
+  else waitingForGc.add(steamId64);
+
+  setTimeout(() => {
+    client.removeFriend(steamId64);
+    waitingForGc.delete(steamId64);
+    syncing.delete(steamId64);
+    console.log(`[GC Worker] Unfriended ${steamId64} after the profile sync.`);
+  }, UNFRIEND_AFTER_MS);
+}
+
+// Players who were already friends before the bot (re)started never trigger a friendRelationship
+// event, so their data would stay stale. Sync them whenever the GC connects.
+function syncExistingFriends() {
+  if (!client.myFriends) return;
+  for (const [steamId64, relationship] of Object.entries(client.myFriends)) {
+    if (relationship === SteamUser.EFriendRelationship.Friend) syncFriend(steamId64);
+  }
+}
 
 csgo.on("connectedToGC", () => {
   console.log("[GC Worker] Connected to CS2 Game Coordinator!");
   sweepPendingInvites();
   for (const steamId64 of waitingForGc) requestProfile(steamId64);
   waitingForGc.clear();
+  syncExistingFriends();
   startMatchPoller();
 });
 

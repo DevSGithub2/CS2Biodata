@@ -337,3 +337,9 @@ Commit: `chore: remove three unused player cards`
 - Worker turned on (`heroku ps:scale worker=1`): bot logged on to Steam and connected to the Game Coordinator.
 - Rollback: `heroku rollback v130 -a cs2biodata-api` (v130 = old code + all current settings). Not v120.
 - Todo after launch: Dev merges polish -> main on GitHub; remove unused BETTER_AUTH_* from live; add a friend-and-check of the bot (add the bot, wait ~10s, reload the player page); rotate old keys that were public on GitHub.
+
+## Step 31: bot also syncs players who were already friends
+- **Gap:** the worker read a profile only when someone BECAME a friend. Players already in its friend list (like Dev) never triggered it, so their data stayed stale (live showed an old Sept record).
+- **Fix** (`workers/gc-worker.js`): `syncFriend()` (read profile, unfriend after 8 s) is now used for both new friends and, on every GC connect, `syncExistingFriends()` for everyone already in the list. A `syncing` set stops the same player being synced twice at once.
+- Verified on the live worker logs after the deploy (the worker can't run locally: it would kick the live bot off Steam).
+- **Commit:** `fix(gc-bot): sync players who were already friends when the worker starts`
