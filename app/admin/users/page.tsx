@@ -1,15 +1,27 @@
 import React from "react";
-import clientPromise from "@/lib/mongodb";
+import Image from "next/image";
+import { getMongoClient } from "@/lib/mongodb";
 import { Users, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
+import type { Metadata } from "next";
+import type { StoredUser } from "@/types/api";
+import { requireAdmin } from "@/lib/admin";
 
-export const revalidate = 0;
+// Admin-only list of everyone who has signed in. Reading the session cookie makes this page
+// render per request, so the user list is never cached or prerendered.
+export const metadata: Metadata = {
+  title: "Admin",
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminUsersPage() {
-  let users: any[] = [];
+  // Must run before any database access: non-admins stop here with a 404.
+  await requireAdmin();
+
+  let users: StoredUser[] = [];
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
-    users = await db.collection("users").find({}).sort({ lastLogin: -1 }).toArray();
+    users = await db.collection<StoredUser>("users").find({}).sort({ lastLogin: -1 }).toArray();
   } catch (e) {
     console.error("Failed to load users for admin:", e);
   }
@@ -22,7 +34,7 @@ export default async function AdminUsersPage() {
             <Users className="h-6 w-6 text-cyan-400" />
             <div>
               <h1 className="text-xl font-black uppercase tracking-wider text-cyan-300">
-                CS2 Biodata Admin
+                CS2BioData Admin
               </h1>
               <p className="text-xs text-gray-400">Authenticated Players & Token Database</p>
             </div>
@@ -44,13 +56,15 @@ export default async function AdminUsersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 font-medium text-gray-300">
-              {users.map((u: any) => (
+              {users.map((u) => (
                 <tr key={u.steamId} className="hover:bg-white/[0.02] transition">
                   <td className="p-4 flex items-center gap-3">
                     {u.avatar ? (
-                      <img
+                      <Image
                         src={u.avatar}
                         alt=""
+                        width={32}
+                        height={32}
                         className="h-8 w-8 rounded-full border border-cyan-500/40"
                       />
                     ) : (

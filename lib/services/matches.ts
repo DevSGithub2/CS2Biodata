@@ -1,4 +1,4 @@
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 
 export async function storeMatchRecord(matchData: {
   matchId: string;
@@ -17,7 +17,7 @@ export async function storeMatchRecord(matchData: {
   }>;
 }) {
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     await db.collection("matches").updateOne(
@@ -31,15 +31,15 @@ export async function storeMatchRecord(matchData: {
       { upsert: true }
     );
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Match Ingestion Error]", error);
-    return { success: false, error: error.message };
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
 export async function getPlayerMatchHistory(steamId64: string, limit = 10) {
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     return await db
@@ -48,7 +48,8 @@ export async function getPlayerMatchHistory(steamId64: string, limit = 10) {
       .sort({ createdAt: -1 })
       .limit(limit)
       .toArray();
-  } catch (error) {
+  } catch {
+    // History is optional on the player page; an empty list is a safe fallback.
     return [];
   }
 }

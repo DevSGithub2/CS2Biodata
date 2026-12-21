@@ -1,7 +1,32 @@
 @import "tailwindcss";
 
+/* Accessibility: Tailwind's default gray-500 / zinc-500 reach only ~4:1 contrast on this
+   near-black theme. These slightly lighter shades reach ~5.3:1, meeting WCAG AA (4.5:1). */
+@theme {
+  --color-gray-500: rgb(128 135 150);
+  --color-zinc-500: rgb(128 135 150);
+}
+
+/* Visible focus ring for keyboard users (Tab). :focus-visible does not trigger on mouse clicks.
+   In the base layer so components with their own focus styles can still override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+  }
+}
+
 :root {
   color-scheme: dark;
+}
+
+/* On laptop and desktop screens the site felt too large. Tailwind sizes (text, spacing,
+   widths) are in rem, so a 14px root font scales the whole site down by 12.5% at once.
+   Phones keep the normal 16px for readability. */
+@media (min-width: 1024px) {
+  html {
+    font-size: 87.5%;
+  }
 }
 
 body {
@@ -10,4 +35,18 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   margin: 0;
   padding: 0;
+}
+
+/* Open animation for the shadcn Dialog (components/ui/dialog.tsx); off for users who prefer less motion. */
+@keyframes dialog-fade-in {
+  from { opacity: 0; }
+}
+@keyframes dialog-zoom-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+}
+.dialog-overlay[data-state="open"] { animation: dialog-fade-in 150ms ease-out; }
+.dialog-content[data-state="open"] { animation: dialog-zoom-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .dialog-overlay[data-state="open"],
+  .dialog-content[data-state="open"] { animation: none; }
 }

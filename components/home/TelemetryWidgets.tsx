@@ -1,20 +1,13 @@
-"use client";
-
-import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import React from "react";
+// The "client" entry marks each motion.* element as a client component, so this file
+// can stay a server component and only the animated wrappers ship JavaScript.
+import * as motion from "framer-motion/client";
 import { Shield, Crosshair, Zap, Activity } from "lucide-react";
 
-export function CTWidget() {
-  const [latency, setLatency] = useState(7.81);
-  const [packets, setPackets] = useState(128);
+// Decorative side panels on the home page. Every row describes a real data source the
+// site uses; there are no simulated "live" numbers.
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setLatency(Number((7.5 + Math.random() * 0.7).toFixed(2)));
-      setPackets(Math.random() > 0.1 ? 128 : 127);
-    }, 1800);
-    return () => clearInterval(interval);
-  }, []);
+export function CTWidget() {
 
   return (
     <motion.div
@@ -43,20 +36,20 @@ export function CTWidget() {
       {/* Telemetry rows */}
       <div className="space-y-2.5 text-xs text-gray-400 font-mono">
         <div className="flex justify-between items-center">
-          <span>Server Sync:</span>
+          <span>Profile:</span>
           <span className="text-cyan-300 font-bold tracking-wide">
-            {packets} Tick <span className="text-[10px] text-cyan-400/70">({latency}ms)</span>
+            Steam Web API
           </span>
         </div>
         <div className="flex justify-between items-center">
-          <span>Anti-Cheat:</span>
+          <span>Ban Check:</span>
           <span className="text-emerald-400 font-bold flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            VAC Live Active
+            VAC &amp; Game Bans
           </span>
         </div>
         <div className="pt-2.5 border-t border-cyan-950/80 flex items-center justify-between text-[10px] text-cyan-500">
-          <span className="tracking-widest">MONITORING: PREMIER QUEUE</span>
+          <span className="tracking-widest">PREMIER RANK VIA GAME COORDINATOR</span>
           <Activity className="w-3.5 h-3.5 animate-pulse text-cyan-400" />
         </div>
       </div>
@@ -65,17 +58,6 @@ export function CTWidget() {
 }
 
 export function TWidget() {
-  const maps = ["Mirage", "Inferno", "Nuke", "Dust II", "Anubis", "Ancient"];
-  const [currentMap, setCurrentMap] = useState("Mirage");
-  const [activeQueues, setActiveQueues] = useState(1420);
-
-  useEffect(() => {
-    const mapTimer = setInterval(() => {
-      setCurrentMap(maps[Math.floor(Math.random() * maps.length)]);
-      setActiveQueues(Math.floor(1380 + Math.random() * 120));
-    }, 3200);
-    return () => clearInterval(mapTimer);
-  }, []);
 
   return (
     <motion.div
@@ -104,19 +86,19 @@ export function TWidget() {
       {/* Telemetry rows */}
       <div className="space-y-2.5 text-xs text-gray-400 font-mono">
         <div className="flex justify-between items-center">
-          <span>Active Mode:</span>
+          <span>FACEIT:</span>
           <span className="text-amber-300 font-bold tracking-wide">
-            {currentMap} <span className="text-[10px] text-amber-400/70">(Premier)</span>
+            Level &amp; Elo
           </span>
         </div>
         <div className="flex justify-between items-center">
-          <span>FACEIT Elo Sync:</span>
+          <span>Also:</span>
           <span className="text-amber-400 font-bold">
-            Level 1–10 <span className="text-[10px] text-amber-500 font-normal">({activeQueues} live)</span>
+            Inventory &amp; Friends
           </span>
         </div>
         <div className="pt-2.5 border-t border-amber-950/80 flex items-center justify-between text-[10px] text-amber-500">
-          <span className="tracking-widest">ANALYZING TELEMETRY</span>
+          <span className="tracking-widest">SEARCH ANY PLAYER</span>
           <Zap className="w-3.5 h-3.5 animate-bounce text-amber-400" />
         </div>
       </div>

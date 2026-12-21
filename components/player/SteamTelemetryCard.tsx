@@ -1,41 +1,38 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Image from "next/image";
 import { Check, Copy, Globe } from "lucide-react";
-import { getSteamLevelStyle } from "@/lib/utils/steamLevel";
 
 interface SteamTelemetryCardProps {
   steamId64?: string;
   friendCode?: string;
   vanityUrl?: string;
-  steamLevel?: number | null;
   xpLevel?: number | string | null;
   timeCreated?: number | string | null;
   friendsCount?: number | null;
   playtimeTotalHours?: number | null;
   playtimeRecentHours?: number | null;
+  // Only sent when the Steam bot has synced this player; hidden otherwise.
   commendations?: {
     friendly: number;
     leader: number;
     teacher: number;
-  };
+  } | null;
   country?: string | null;
 }
 
 export function SteamTelemetryCard({
   friendCode = "—",
   vanityUrl,
-  steamLevel,
   xpLevel,
   timeCreated,
   friendsCount,
   playtimeTotalHours,
-  commendations = { friendly: 0, leader: 0, teacher: 0 },
+  commendations,
   country,
 }: SteamTelemetryCardProps) {
   const [copied, setCopied] = useState(false);
-
-  const tier = getSteamLevelStyle(Number(steamLevel || 0));
 
   const handleCopyFriendCode = () => {
     if (!friendCode || friendCode === "—") return;
@@ -64,7 +61,7 @@ export function SteamTelemetryCard({
 
   return (
     <div className="relative bg-[#070b10]/90 border border-white/[0.08] hover:border-cyan-500/30 rounded-2xl p-4 shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-md transition-all w-full max-w-[390px]">
-      {/* Header: Title + Tier Level Pill */}
+      {/* Header (the Steam level is already shown next to the name) */}
       <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
         <div className="flex items-center gap-2">
           <svg className="w-4 h-4 text-cyan-400 drop-shadow-[0_0_8px_rgba(6,182,212,0.6)]" viewBox="0 0 24 24" fill="currentColor">
@@ -74,20 +71,9 @@ export function SteamTelemetryCard({
             PROFILE INFO
           </span>
         </div>
-
-        <span
-          style={{
-            borderColor: tier.border?.replace("border-", "") || undefined,
-            color: tier.text?.replace("text-", "") || undefined,
-            boxShadow: tier.glow,
-          }}
-          className={`flex items-center justify-center w-7 h-7 rounded-full border text-xs font-mono font-bold bg-[#070b10] ${tier.border} ${tier.text}`}
-        >
-          {steamLevel ?? 0}
-        </span>
       </div>
 
-      {/* Symmetrical 3-Column Metrics Grid */}
+      {/* 3-column grid: friend code, vanity, registered, friends, playtime, country */}
       <div className="grid grid-cols-3 gap-x-4 gap-y-3.5 pt-3">
         {/* Row 1 */}
         <div className="flex flex-col min-w-0">
@@ -104,6 +90,8 @@ export function SteamTelemetryCard({
                 onClick={handleCopyFriendCode}
                 className="text-zinc-400 hover:text-cyan-300 transition-colors shrink-0"
                 title="Copy Friend Code"
+                // An icon-only button needs a text label; title alone isn't reliably read by screen readers.
+                aria-label={copied ? "Friend code copied" : "Copy friend code"}
               >
                 {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
               </button>
@@ -120,14 +108,6 @@ export function SteamTelemetryCard({
           </span>
         </div>
 
-        <div className="flex flex-col min-w-0">
-          <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-mono font-semibold truncate">
-            XP LEVEL
-          </span>
-          <span className="text-xs font-bold text-cyan-400 font-mono tracking-tight mt-0.5">
-            {xpLevel ?? "—"}
-          </span>
-        </div>
 
         {/* Row 2 */}
         <div className="flex flex-col min-w-0">
@@ -157,18 +137,6 @@ export function SteamTelemetryCard({
           </span>
         </div>
 
-        {/* Row 3 */}
-        <div className="flex flex-col col-span-2 min-w-0">
-          <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-mono font-semibold truncate">
-            COMMENDATIONS
-          </span>
-          <div className="flex items-center gap-2 mt-0.5 text-xs font-bold font-mono text-zinc-200">
-            <span>{commendations.friendly} 😊</span>
-            <span>{commendations.leader} 👑</span>
-            <span>{commendations.teacher} 🎓</span>
-          </div>
-        </div>
-
         <div className="flex flex-col min-w-0">
           <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-mono font-semibold truncate">
             COUNTRY
@@ -181,9 +149,13 @@ export function SteamTelemetryCard({
               </>
             ) : (
               <>
-                <img
+                {/* flagcdn already serves this exact 20x15 size, so there is nothing to optimize. */}
+                <Image
+                  unoptimized
                   src={`https://flagcdn.com/20x15/${country!.toLowerCase()}.png`}
                   alt={country!}
+                  width={20}
+                  height={15}
                   className="w-4 h-3 rounded-[2px] object-cover shrink-0"
                 />
                 <span className="text-xs font-bold text-white font-mono uppercase">{country}</span>
@@ -191,6 +163,28 @@ export function SteamTelemetryCard({
             )}
           </div>
         </div>
+
+        {/* XP level and commendations come from the Steam bot (GC); shown only when it has data. */}
+        {xpLevel !== null && xpLevel !== undefined && (
+          <div className="flex flex-col min-w-0">
+            <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-mono font-semibold truncate">
+              XP LEVEL
+            </span>
+            <span className="text-xs font-bold text-cyan-400 font-mono tracking-tight mt-0.5">{xpLevel}</span>
+          </div>
+        )}
+        {commendations && (
+          <div className="flex flex-col col-span-2 min-w-0">
+            <span className="text-[9px] uppercase tracking-wider text-zinc-400 font-mono font-semibold truncate">
+              COMMENDATIONS
+            </span>
+            <div className="flex items-center gap-2 mt-0.5 text-xs font-bold font-mono text-zinc-200">
+              <span>{commendations.friendly} 😊</span>
+              <span>{commendations.leader} 👑</span>
+              <span>{commendations.teacher} 🎓</span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

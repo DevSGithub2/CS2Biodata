@@ -1,46 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
+// GET /api/player/stats?steamId64=<SteamID64>
+// FACEIT stats for the Overview tab: level, Elo, lifetime stats, ADR and recent form
+// (see lib/services/combatStats.ts). Returns { faceit: {...} | null }; null = no FACEIT profile.
+import { NextRequest } from "next/server";
+import { rateLimit } from "@/lib/rateLimit";
+import { successResponse, handleApiError } from "@/lib/apiResponse";
+import { readSteamIdParam } from "@/lib/apiInput";
+import { getCombatStats } from "@/lib/services/combatStats";
 
 export async function GET(req: NextRequest) {
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
+
+  const input = readSteamIdParam(req.nextUrl.searchParams);
+  if ("response" in input) return input.response;
+
   try {
-    const { searchParams } = new URL(req.url);
-    const steamId = searchParams.get("steamId64") || searchParams.get("steamId");
-
-    if (!steamId) {
-      return NextResponse.json({ error: "Missing steamId or steamId64" }, { status: 400 });
-    }
-
-    const client = await clientPromise;
-    const db = client.db("cs2biodata");
-
-    // 1. First check player_ranks
-    let doc = await db.collection("player_ranks").findOne({
-      $or: [{ steamId64: steamId }, { steamId }]
-    });
-
-    // 2. If not found or stats empty, check player_stats
-    if (!doc || !doc.kdRatio) {
-      const statsDoc = await db.collection("player_stats").findOne({
-        $or: [{ steamId64: steamId }, { steamId }]
-      });
-      if (statsDoc) {
-        doc = { ...doc, ...statsDoc };
-      }
-    }
-
-    if (!doc) {
-      return NextResponse.json({ error: "Stats not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({
-      kdRatio: doc.kdRatio ?? 0,
-      adr: doc.adr ?? 0,
-      headshotPct: doc.headshotPct ?? 0,
-      totalKills: doc.totalKills ?? 0,
-      totalDeaths: doc.totalDeaths ?? 0,
-      totalMatches: doc.totalMatches ?? 0
-    });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return successResponse(await getCombatStats(input.steamId));
+  } catch (err: unknown) {
+    return handleApiError(err, "Player Stats Error");
   }
 }

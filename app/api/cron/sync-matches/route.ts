@@ -1,31 +1,54 @@
-import { NextRequest, NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
+// GET /api/cron/sync-matches   (header: Authorization: Bearer <CRON_SECRET>)
+// Background job: for every user with a saved match code, fetches up to 10 new matches.
+// Only callable with CRON_SECRET. To run it on a schedule, have Heroku Scheduler (or any cron service)
+// call it with that header.
+// 401 without the right secret; 500 if CRON_SECRET or STEAM_API_KEY is not configured.
+import { createHash, timingSafeEqual } from "node:crypto";
+import { NextRequest } from "next/server";
+import { getMongoClient } from "@/lib/mongodb";
 import { ingestMatchAndPropagatePlayers } from "@/lib/services/ingest-match";
+import { optionalEnv } from "@/lib/env";
+import { successResponse, errorResponse, handleApiError, GENERIC_SERVER_ERROR } from "@/lib/apiResponse";
+import { HAS_AUTH_CODE_FILTER, readAuthCode, type ValveTokenDoc } from "@/lib/services/valveTokens";
 
 export const dynamic = "force-dynamic";
 
+// Constant-time comparison. Hashing first gives both sides the same length, which
+// timingSafeEqual requires, without revealing the secret's length.
+function secretsMatch(received: string, expected: string): boolean {
+  const a = createHash("sha256").update(received).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
 export async function GET(req: NextRequest) {
-  // Protect cron endpoint with a bearer secret if configured
-  const authHeader = req.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Fail closed: without CRON_SECRET nobody may run the job (it used to run for anyone).
+  const cronSecret = optionalEnv("CRON_SECRET");
+  if (!cronSecret) {
+    console.error("[Cron Sync] CRON_SECRET is not configured; refusing to run");
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 
-  const apiKey = process.env.STEAM_API_KEY;
+  const authHeader = req.headers.get("authorization") ?? "";
+  if (!secretsMatch(authHeader, `Bearer ${cronSecret}`)) {
+    return errorResponse("Unauthorized", 401, "UNAUTHORIZED");
+  }
+
+  const apiKey = optionalEnv("STEAM_API_KEY");
   if (!apiKey) {
-    return NextResponse.json({ error: "STEAM_API_KEY is not configured" }, { status: 500 });
+    console.error("[Cron Sync] STEAM_API_KEY is not configured");
+    return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
   }
 
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
     // Fetch all players with an active authentication code and match pointer
     const usersWithTokens = await db
-      .collection("valvetokens")
+      .collection<ValveTokenDoc>("valvetokens")
       .find({
-        authCode: { $exists: true, $ne: "" },
+        ...HAS_AUTH_CODE_FILTER,
         lastKnownMatchCode: { $exists: true, $ne: null },
       })
       .toArray();
@@ -33,14 +56,16 @@ export async function GET(req: NextRequest) {
     const results = [];
 
     for (const token of usersWithTokens) {
-      const { steamId, authCode, lastKnownMatchCode } = token;
+      const { steamId, lastKnownMatchCode } = token;
+      const authCode = await readAuthCode(db, token);
+      if (!authCode) continue;
       let currentPointer = lastKnownMatchCode;
       let crawledForUser = 0;
 
       // Crawl forward up to 10 sequential matches per user
       for (let i = 0; i < 10; i++) {
         try {
-          const url = `https://api.steampowered.com/ICSGOPlayers_730/GetNextMatchSharingCode/v1?key=${apiKey}&steamid=${steamId}&steamidkey=${authCode}&knowncode=${encodeURIComponent(
+          const url = `https://api.steampowered.com/ICSGOPlayers_730/GetNextMatchSharingCode/v1?key=${apiKey}&steamid=${encodeURIComponent(steamId)}&steamidkey=${encodeURIComponent(authCode)}&knowncode=${encodeURIComponent(
             currentPointer
           )}`;
 
@@ -97,14 +122,12 @@ export async function GET(req: NextRequest) {
       results.push({ steamId, matchesIngested: crawledForUser });
     }
 
-    return NextResponse.json({
-      success: true,
+    return successResponse({
       timestamp: new Date().toISOString(),
       processedCount: usersWithTokens.length,
       details: results,
     });
-  } catch (error: any) {
-    console.error("[Cron Sync Error]", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    return handleApiError(error, "Cron Sync Error");
   }
 }

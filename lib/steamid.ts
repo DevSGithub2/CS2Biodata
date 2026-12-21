@@ -2,10 +2,10 @@ import SteamID from "steamid";
 
 export interface ResolvedSteamIdentity {
   isValid: boolean;
-  steamID: string;      // STEAM_0:1:458372988
-  steamID3: string;     // [U:1:916745983]
+  steamID: string;      // STEAM_0:1:458372966
+  steamID3: string;     // [U:1:916745933]
   steamID64: string;    // 76561198877011661
-  accountID: number;    // 916745983
+  accountID: number;    // 916745933
   profileUrl: string;
 }
 

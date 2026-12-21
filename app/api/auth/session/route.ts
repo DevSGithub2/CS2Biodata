@@ -1,40 +1,35 @@
-import { NextRequest, NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
+// GET /api/auth/session
+// Tells the Navbar who is signed in, from the signed Steam session cookie (lib/session.ts). Returns
+// { success: true, data: { authenticated, user: { steamId, personaName, avatar? } | null } }.
+import { NextRequest } from "next/server";
+import { successResponse } from "@/lib/apiResponse";
+import { getMongoClient } from "@/lib/mongodb";
+import { getSessionSteamId } from "@/lib/session";
+import type { SessionUser } from "@/types/api";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
+
+// Per-user data: never let a browser or CDN cache it.
+const NO_CACHE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
+
+async function loadSteamUser(steamId: string): Promise<SessionUser> {
+  try {
+    const client = await getMongoClient();
+    const user = await client.db("cs2biodata").collection("users").findOne({ steamId });
+    // Only the fields the Navbar needs, not the whole database document.
+    return {
+      steamId,
+      personaName: typeof user?.personaName === "string" ? user.personaName : "Steam User",
+      avatar: typeof user?.avatar === "string" ? user.avatar : undefined,
+    };
+  } catch (err) {
+    console.error("[Session] Could not load user profile:", err);
+    return { steamId, personaName: "Steam User" };
+  }
+}
 
 export async function GET(req: NextRequest) {
-  const steamId = req.cookies.get("cs2_session_steamid")?.value;
-
-  const noCacheHeaders = {
-    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-    "Pragma": "no-cache"
-  };
-
-  if (!steamId) {
-    return NextResponse.json({ authenticated: false, user: null }, { headers: noCacheHeaders });
-  }
-
-  try {
-    const client = await clientPromise;
-    const db = client.db("cs2biodata");
-    const user = await db.collection("users").findOne({ steamId });
-
-    return NextResponse.json(
-      {
-        authenticated: true,
-        user: user || { steamId, personaName: "Player" },
-      },
-      { headers: noCacheHeaders }
-    );
-  } catch (err) {
-    return NextResponse.json(
-      {
-        authenticated: true,
-        user: { steamId, personaName: "Player" },
-      },
-      { headers: noCacheHeaders }
-    );
-  }
+  const steamId = getSessionSteamId(req.cookies);
+  const user = steamId ? await loadSteamUser(steamId) : null;
+  return successResponse({ authenticated: user !== null, user }, 200, NO_CACHE_HEADERS);
 }

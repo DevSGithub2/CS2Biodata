@@ -1,47 +1,71 @@
+import type { Metadata } from "next";
 import React from "react";
-import { Navbar } from "@/components/home/Navbar";
-import { Footer } from "@/components/home/Footer";
-import { TacticalGrid } from "@/components/ui/TacticalGrid";
+import { InfoPage, InfoSection, InfoList, ExternalLink } from "@/components/ui/InfoPage";
+import { CONTACT_URL, SOURCE_REPO_URL } from "@/lib/site";
 
-export const metadata = {
-  title: "About | CS2BioData",
-  description: "About CS2BioData tactical telemetry and analytics engine.",
+export const metadata: Metadata = {
+  alternates: { canonical: "/about" },
+  title: "About",
+  description: "What CS2BioData shows, where the data comes from and how the site works.",
 };
 
 export default function AboutPage() {
   return (
-    <main className="relative min-h-screen bg-[#04070a] text-gray-200 overflow-x-hidden font-mono flex flex-col justify-between">
-      <TacticalGrid />
-      <Navbar />
+    <InfoPage title="About CS2BioData" subtitle="A free Counter-Strike 2 player lookup">
+      <p>
+        CS2BioData lets you look up any Counter-Strike 2 player by SteamID64, Steam vanity name or
+        profile link, and see their public Steam and FACEIT information on one page.
+      </p>
 
-      <div className="relative z-10 max-w-4xl w-full mx-auto px-6 py-12 flex-1 space-y-8">
-        <div className="border-b border-white/[0.08] pb-6">
-          <h1 className="text-2xl sm:text-3xl font-black tracking-wider text-white uppercase">
-            About CS2BioData
-          </h1>
-          <p className="text-xs text-cyan-400 mt-2">AUTONOMOUS COUNTER-STRIKE 2 TELEMETRY DOSSIER</p>
-        </div>
+      <InfoSection title="What you can see">
+        <InfoList>
+          <li>Steam profile: name, avatar, Steam level, account age and country.</li>
+          <li>VAC and game ban status.</li>
+          <li>Premier rating and Competitive skill groups per map (see below for how this works).</li>
+          <li>FACEIT level, Elo, lifetime stats and recent FACEIT matches.</li>
+          <li>CS2 inventory with Steam Community Market price estimates.</li>
+          <li>Steam friends list, with a ban check for each friend.</li>
+        </InfoList>
+      </InfoSection>
 
-        <section className="space-y-4 text-sm text-gray-300 leading-relaxed">
-          <p>
-            CS2BioData is a comprehensive analytics suite and combat telemetry utility built for Counter-Strike 2. The platform aggregates Valve Game Coordinator rankings, per-map competitive skill groups, FACEIT stats, friend VAC audits, and weapon inventory classifications into an integrated tactical profile.
-          </p>
+      <InfoSection title="Where the data comes from">
+        <InfoList>
+          <li>
+            <strong className="text-gray-100">Steam Web API and Steam Community</strong>: profile,
+            bans, friends, inventory and market prices. Private profiles hide most of this.
+          </li>
+          <li>
+            <strong className="text-gray-100">Valve&apos;s Game Coordinator</strong>: Premier rating and
+            skill groups. Steam only shares these with friends, so a bot account accepts your friend
+            request, reads your CS2 profile once and then removes you as a friend.
+          </li>
+          <li>
+            <strong className="text-gray-100">FACEIT Data API</strong>: FACEIT level, Elo and match
+            stats.
+          </li>
+        </InfoList>
+        <p>
+          To stay within API limits, results are cached for about 5–10 minutes, so very recent changes
+          can take a few minutes to appear.
+        </p>
+      </InfoSection>
 
-          <h2 className="text-base font-bold text-cyan-400 uppercase tracking-wide">Core Architectural Modules</h2>
-          <ul className="list-disc pl-5 space-y-2 text-gray-400">
-            <li>Dynamic Game Coordinator resolution for live Premier seasons and calibration boundaries.</li>
-            <li>Real-time FACEIT ELO ingestion, player tiers, and match performance breakdown.</li>
-            <li>Full item classification, wear metrics, and pricing heuristics for Steam CS2 inventories.</li>
-            <li>Direct match telemetry parsing and share code archiving.</li>
-          </ul>
+      <InfoSection title="How it is built">
+        <p>
+          The site is a Next.js (React + TypeScript) app hosted on Heroku. Its API routes call Steam and
+          FACEIT on the server, and MongoDB stores signed-in users, cached profiles and match data. A
+          separate background worker, also on Heroku, talks to Valve&apos;s Game Coordinator.
+        </p>
+      </InfoSection>
 
-          <p className="pt-4 text-xs text-gray-500">
-            Designed and maintained as an independent CS2 analytics platform.
-          </p>
-        </section>
-      </div>
-
-      <Footer />
-    </main>
+      <InfoSection title="Who runs it">
+        <p>
+          CS2BioData is an independent personal project. It is not affiliated with, endorsed by or
+          sponsored by Valve Corporation or FACEIT. The source code is on{" "}
+          <ExternalLink href={SOURCE_REPO_URL}>GitHub</ExternalLink>. Found a bug or wrong data?{" "}
+          <ExternalLink href={CONTACT_URL}>Open an issue</ExternalLink>.
+        </p>
+      </InfoSection>
+    </InfoPage>
   );
 }

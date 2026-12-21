@@ -19,9 +19,10 @@ export function decodeShareCode(shareCode: string): DecodedMatchCode | null {
       bigNumber = bigNumber * 57n + BigInt(index);
     }
 
-    // Convert BigInt to a 18-byte buffer (little endian)
+    // The number is 18 bytes: match id (8), outcome id (8), token (2), each stored little-endian.
+    // Don't reverse the whole buffer: that swaps the fields and gave wrong match ids.
     const hex = bigNumber.toString(16).padStart(36, "0");
-    const bytes = Buffer.from(hex, "hex").reverse();
+    const bytes = Buffer.from(hex, "hex");
 
     const matchId = bytes.readBigUInt64LE(0).toString();
     const outcomeId = bytes.readBigUInt64LE(8).toString();

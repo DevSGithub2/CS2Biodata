@@ -1,13 +1,14 @@
-import clientPromise from "@/lib/mongodb";
+import { getMongoClient } from "@/lib/mongodb";
 
-export async function enrichInventoryWithPrices(steamId64: string, rawItems: any[]) {
+// Generic so the caller's item type (plus priceUSD) flows through unchanged.
+export async function enrichInventoryWithPrices<T extends { name: string; tradable?: boolean }>(steamId64: string, rawItems: T[]) {
   if (!rawItems || rawItems.length === 0) {
     return { totalValuationUSD: 0, items: [] };
   }
 
   let db;
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     db = client.db("cs2biodata");
 
     // Check existing inventory cache in MongoDB
@@ -49,7 +50,7 @@ export async function enrichInventoryWithPrices(steamId64: string, rawItems: any
             };
           }
         }
-      } catch (err) {
+      } catch {
         // Soft fail to keep pipeline fast
       }
 

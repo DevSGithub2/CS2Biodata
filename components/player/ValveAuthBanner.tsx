@@ -1,18 +1,19 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { CheckCircle2, RefreshCw, Key, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Radio } from "lucide-react";
+import { RefreshCw, Key, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Radio } from "lucide-react";
+import { fetchApi } from "@/lib/fetchApi";
+
+// Answer of GET /api/valve/tokens.
+type ValveTokenStatus = { connected: boolean; lastKnownMatchCode?: string | null; lastCheckedAt?: string | null };
 
 interface ValveTelemetrySyncProps {
   steamId?: string;
   currentProfileSteamId?: string;
-  isOwner?: boolean;
-  [key: string]: any;
 }
 
 export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
   const steamId = props.steamId || props.currentProfileSteamId || "";
-  const isOwner = props.isOwner ?? true;
   const [authCode, setAuthCode] = useState("");
   const [shareCode, setShareCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,16 +23,15 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
 
   useEffect(() => {
     if (!steamId) return;
-    fetch(`/api/valve/tokens?steamId=${steamId}`)
-      .then(res => res.json())
-      .then(data => {
-        if (data && data.hasToken) {
-          setTokenStatus({
-            connected: true,
-            lastCode: data.lastKnownMatchCode,
-            lastChecked: data.lastCheckedAt
-          });
-        }
+    // Only the signed-in owner of this profile ever gets connected: true (see the route).
+    fetchApi<ValveTokenStatus>(`/api/valve/tokens?steamId=${steamId}`)
+      .then((status) => {
+        if (!status.connected) return;
+        setTokenStatus({
+          connected: true,
+          lastCode: status.lastKnownMatchCode ?? undefined,
+          lastChecked: status.lastCheckedAt ?? undefined,
+        });
       })
       .catch(() => {});
   }, [steamId]);
@@ -43,16 +43,12 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/valve/sync", {
+      // fetchApi throws with the server's error message, shown in the catch below.
+      await fetchApi("/api/valve/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ steamId, authCode, shareCode })
       });
-      const data = await res.json();
-
-      if (!res.ok || data.error) {
-        throw new Error(data.error || "Failed to link Valve credentials");
-      }
 
       setFeedback({ type: "success", message: "Autonomous sync enabled. Match crawler actively monitoring." });
       setTokenStatus({
@@ -61,8 +57,9 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
         lastChecked: new Date().toISOString()
       });
       setExpanded(false);
-    } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Failed to connect Valve telemetry" });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "";
+      setFeedback({ type: "error", message: message || "Failed to connect Valve telemetry" });
     } finally {
       setIsSubmitting(false);
     }
@@ -131,10 +128,11 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
         <form onSubmit={handleSync} className="relative z-10 mt-4 border-t border-white/[0.08] pt-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
+              <label htmlFor="valve-auth-code" className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
                 Game Authentication Code <span className="text-cyan-400">*</span>
               </label>
               <input
+                id="valve-auth-code"
                 type="text"
                 value={authCode}
                 onChange={(e) => setAuthCode(e.target.value)}
@@ -145,10 +143,11 @@ export function ValveTelemetrySync(props: ValveTelemetrySyncProps) {
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
+              <label htmlFor="valve-share-code" className="mb-1 block text-[11px] font-bold tracking-wider text-zinc-300 uppercase">
                 Latest Match Sharing Code <span className="text-zinc-500 text-[10px] lowercase">(optional seed)</span>
               </label>
               <input
+                id="valve-share-code"
                 type="text"
                 value={shareCode}
                 onChange={(e) => setShareCode(e.target.value)}

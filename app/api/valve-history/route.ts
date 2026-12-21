@@ -1,19 +1,26 @@
-import { NextRequest, NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
+// GET /api/valve-history?steamId64=<SteamID64>
+// Official Valve matches saved for a player plus pending share codes: { success: true, data: { matches } }.
+// 400 for an invalid SteamID.
+import { rateLimit } from "@/lib/rateLimit";
+import { NextRequest } from "next/server";
+import { successResponse, handleApiError } from "@/lib/apiResponse";
+import { getMongoClient } from "@/lib/mongodb";
+import { readSteamIdParam } from "@/lib/apiInput";
+import type { ValveMatchSummary } from "@/types/player";
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const steamId64 = searchParams.get("steamId64");
+  const limited = await rateLimit(req, "data");
+  if (limited) return limited;
 
-  if (!steamId64) {
-    return NextResponse.json({ matches: [] });
-  }
+  const input = readSteamIdParam(req.nextUrl.searchParams, ["steamId64"]);
+  if ("response" in input) return input.response;
+  const steamId64 = input.steamId;
 
   try {
-    const client = await clientPromise;
+    const client = await getMongoClient();
     const db = client.db("cs2biodata");
 
-    const [parsedMatches, pendingMatches, tokenRecord] = await Promise.all([
+    const [parsedMatches, pendingMatches] = await Promise.all([
       db.collection("valve_matches")
         .find({ $or: [{ steamId: steamId64 }, { steamId64 }] })
         .sort({ playedAt: -1, syncedAt: -1 })
@@ -22,12 +29,11 @@ export async function GET(req: NextRequest) {
         .find({ steamId: steamId64, status: { $ne: "completed" } })
         .sort({ queuedAt: -1 })
         .toArray(),
-      db.collection("valvetokens").findOne({ steamId: steamId64 })
     ]);
 
-    const formattedMatches: any[] = [];
+    const formattedMatches: ValveMatchSummary[] = [];
 
-    parsedMatches.forEach((m: any) => {
+    parsedMatches.forEach((m) => {
       const mapName = m.map || m.matchDetails?.map || "de_dust2";
       const score = m.score || (m.matchDetails?.team1_score != null && m.matchDetails?.team2_score != null
         ? `${m.matchDetails.team1_score} - ${m.matchDetails.team2_score}`
@@ -56,7 +62,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Add in-progress pending match codes if any exist
-    pendingMatches.forEach((p: any) => {
+    pendingMatches.forEach((p) => {
       formattedMatches.push({
         id: p.shareCode,
         shareCode: p.shareCode,
@@ -72,12 +78,8 @@ export async function GET(req: NextRequest) {
       });
     });
 
-    return NextResponse.json({
-      success: true,
-      matches: formattedMatches,
-    });
-  } catch (err: any) {
-    console.error("[valve-history Error]", err);
-    return NextResponse.json({ matches: [], error: err.message });
+    return successResponse({ matches: formattedMatches });
+  } catch (err: unknown) {
+    return handleApiError(err, "valve-history Error");
   }
 }

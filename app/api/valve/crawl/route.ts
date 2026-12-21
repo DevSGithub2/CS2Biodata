@@ -1,34 +1,57 @@
-import { NextRequest, NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
+// POST /api/valve/crawl  { steamId? }
+//   Fetches new match share codes for the signed-in user (up to 5) using their saved code.
+//   401 if not signed in, 403 if steamId is someone else's. Crawling every user is the
+//   cron job's work (/api/cron/sync-matches), not something a public request can start.
+import { rateLimit } from "@/lib/rateLimit";
+import { NextRequest } from "next/server";
+import { authorizeAccountWrite } from "@/lib/apiAuth";
+import { successResponse, errorResponse, handleApiError, GENERIC_SERVER_ERROR } from "@/lib/apiResponse";
+import { OptionalSteamIdBodySchema } from "@/lib/schemas";
+import { readAuthCode, type ValveTokenDoc } from "@/lib/services/valveTokens";
+import { getMongoClient } from "@/lib/mongodb";
 import { ingestMatchAndPropagatePlayers } from "@/lib/services/ingest-match";
+import { optionalEnv } from "@/lib/env";
 
 export async function POST(req: NextRequest) {
-  try {
-    const { steamId } = await req.json().catch(() => ({}));
-    const client = await clientPromise;
-    const db = client.db("cs2biodata");
-    const apiKey = process.env.STEAM_API_KEY;
+  const limited = await rateLimit(req, "crawl");
+  if (limited) return limited;
 
-    if (!apiKey) {
-      return NextResponse.json({ error: "STEAM_API_KEY missing in environment" }, { status: 500 });
+  try {
+    const body = OptionalSteamIdBodySchema.safeParse(await req.json().catch(() => ({})));
+    if (!body.success) {
+      return errorResponse("Invalid request body", 400, "VALIDATION_ERROR");
     }
 
-    // Find target tokens: either single user or all users with linked tokens
-    const query = steamId ? { steamId } : { authCode: { $exists: true, $ne: "" } };
-    const tokens = await db.collection("valvetokens").find(query).toArray();
+    const auth = authorizeAccountWrite(req.cookies, body.data.steamId ?? body.data.steamId64);
+    if ("response" in auth) return auth.response;
+    const steamId = auth.steamId;
 
-    const summary: any[] = [];
+    const client = await getMongoClient();
+    const db = client.db("cs2biodata");
+    const apiKey = optionalEnv("STEAM_API_KEY");
+
+    if (!apiKey) {
+      // Logged for us; the visitor only gets a generic message (no config details).
+      console.error("[Valve Crawl] STEAM_API_KEY is not configured");
+      return errorResponse(GENERIC_SERVER_ERROR, 500, "INTERNAL_SERVER_ERROR");
+    }
+
+    const tokens = await db.collection<ValveTokenDoc>("valvetokens").find({ steamId }).toArray();
+
+    const summary: { steamId: string; matchesCrawled: number }[] = [];
 
     for (const tokenDoc of tokens) {
-      const { steamId: sid, authCode, lastKnownMatchCode } = tokenDoc;
+      const { steamId: sid, lastKnownMatchCode } = tokenDoc;
       if (!lastKnownMatchCode) continue;
+      const authCode = await readAuthCode(db, tokenDoc);
+      if (!authCode) continue;
 
       let currentCode = lastKnownMatchCode;
       let crawledCount = 0;
 
       for (let i = 0; i < 5; i++) {
         try {
-          const url = `https://api.steampowered.com/ICSGOPlayers_730/GetNextMatchSharingCode/v1?key=${apiKey}&steamid=${sid}&steamidkey=${authCode}&knowncode=${encodeURIComponent(
+          const url = `https://api.steampowered.com/ICSGOPlayers_730/GetNextMatchSharingCode/v1?key=${apiKey}&steamid=${encodeURIComponent(sid)}&steamidkey=${encodeURIComponent(authCode)}&knowncode=${encodeURIComponent(
             currentCode
           )}`;
 
@@ -79,8 +102,8 @@ export async function POST(req: NextRequest) {
       summary.push({ steamId: sid, matchesCrawled: crawledCount });
     }
 
-    return NextResponse.json({ success: true, processed: summary });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return successResponse({ processed: summary });
+  } catch (err: unknown) {
+    return handleApiError(err, "Valve Crawl Error");
   }
 }
