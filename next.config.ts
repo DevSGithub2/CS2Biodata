@@ -12,7 +12,8 @@ const ADSENSE_SOURCES = [
   "https://*.googletagservices.com",
   "https://*.gstatic.com",
 ];
-const SENTRY_SOURCES = ["https://*.ingest.sentry.io", "https://*.ingest.us.sentry.io"];
+// Sentry's ingest address depends on the account's data region (this project is in the EU: .de).
+const SENTRY_SOURCES = ["https://*.ingest.sentry.io", "https://*.ingest.us.sentry.io", "https://*.ingest.de.sentry.io"];
 const ads = adsEnabled ? ADSENSE_SOURCES : [];
 
 // Content-Security-Policy: tells the browser which sources it may load scripts, frames and

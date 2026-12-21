@@ -343,3 +343,10 @@ Commit: `chore: remove three unused player cards`
 - **Fix** (`workers/gc-worker.js`): `syncFriend()` (read profile, unfriend after 8 s) is now used for both new friends and, on every GC connect, `syncExistingFriends()` for everyone already in the list. A `syncing` set stops the same player being synced twice at once.
 - Verified on the live worker logs after the deploy (the worker can't run locally: it would kick the live bot off Steam).
 - **Commit:** `fix(gc-bot): sync players who were already friends when the worker starts`
+
+## Step 32: unused-file audit + browser error reporting fixed
+- **Audit:** checked every tracked file against the code. Kept (Dev's choice): map and rank images. Everything else is in use. Nothing is missing: every image path the code builds (FACEIT 1-10, skill groups 1-18, map thumbnails) exists in `public/`, and every npm package is imported. `.vendor/adm-zip` stays: it is a safe stub that steam-user needs (replaces a vulnerable zip library).
+- **Still unused, kept for now:** `components/player/PremierRatingBanner.tsx`, duplicate map images, 20 unused rank/logo SVGs (Dev decides later).
+- **Sentry in the browser never worked:** `sentry.client.config.ts` is not loaded by Next.js 16. Renamed to `instrumentation-client.ts` (the Next.js 16 file), traces 10% of page loads, and times page navigations. Also the CSP only allowed US Sentry addresses but this account is in the EU (`ingest.de.sentry.io`), so the browser would have blocked the reports: added it to `next.config.ts`.
+- Checks: tsc, lint, build, 111 tests pass; production build serves the Sentry code and a CSP that allows the EU address.
+- **Commit:** `fix(sentry): load browser error reporting and allow the EU Sentry address`
