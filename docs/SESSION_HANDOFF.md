@@ -69,3 +69,10 @@ Say: *"Read CLAUDE.md, docs/SESSION_HANDOFF.md and docs/IMPROVEMENT_LOG.md, then
 - Steam inventory tags: the readable value is in `localized_tag_name` (older field: `name`).
 - Test players: Dev `76561198877011661` (FACEIT DevvvS, level 7); `76561198034202275` (level 10, private Steam game details).
 - API routes take `steamId64=` (FACEIT route also accepts `steamId=`).
+
+## Launch state (2026-12-21, after step 29)
+- `polish` is pushed to GitHub and deployed to staging `your-app-name` (release v5). Staging passed every page/API check; real Steam sign-in on staging is for Dev to try.
+- Live `cs2biodata-api` is still the old code (main `ee9ab9a`), worker off. Settings already on live: SESSION_SECRET, CRON_SECRET, STEAM_BOT_REFRESH_TOKEN.
+- TEMP: Atlas TEST project has `0.0.0.0/0` for staging. Delete it after testing (keep Dev's own IP row).
+- Launch order (Dev does the merge): merge `polish` into `main` -> deploy `main` to `cs2biodata-api` (check the Deploy tab for auto-deploy, else `git push heroku main`) -> smoke test -> `heroku ps:scale worker=1 -a cs2biodata-api` -> remove unused BETTER_AUTH_* vars.
+- Undo: `heroku rollback v129 -a cs2biodata-api` (NOT v120: dead Steam key).
